@@ -1,0 +1,29 @@
+# Configuration imposée par l'opérateur (« managed scope » de Hermes) : elle
+# l'emporte, pour tous les profils, sur les config.yaml du volume de données que
+# les agents et leurs utilisateurs peuvent modifier. hermes-init.sh la copie
+# dans /etc/hermes en y ajoutant les sections `model` et `webapp`, propres au
+# client.
+
+agent:
+  disabled_toolsets:
+    # Aucune exécution sur l'hôte : l'agent agit seulement par MCP.
+    - terminal
+    - file
+    - code_execution
+    - computer_use
+    # Aucune sortie vers le web : un agent qui lit les données du client et du
+    # contenu non fiable ne doit pas avoir de canal pour les exfiltrer.
+    - web
+    - browser
+    # L'agent ne se branche pas lui-même sur d'autres serveurs MCP.
+    - connections
+
+mcp_servers:
+  odoo:
+    url: http://odoo-mcp:8000/mcp
+
+dashboard:
+  # Sous-réseau de pme-bord, fixé dans operateur/compose.yaml : les en-têtes
+  # X-Forwarded-* ne sont crus que s'ils viennent de là.
+  trusted_proxies:
+    - 172.31.255.0/24

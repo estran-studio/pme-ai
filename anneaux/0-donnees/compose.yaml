@@ -1,0 +1,104 @@
+# Anneau 0 · Données + identité
+# Seule partie irremplaçable d'un client : c'est la cible des sauvegardes.
+# Ne dépend de rien d'autre que du plan opérateur (réseau pme-bord).
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    networks:
+      - donnees
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "postgres"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  authentik-role:
+    image: postgres:17
+    restart: "no"
+    entrypoint: ["/creer-role.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      ROLE: authentik
+      ROLE_PASSWORD: ${AUTHENTIK_DB_PASSWORD:?}
+      ROLE_BASE: authentik
+    volumes:
+      - ./creer-role.sh:/creer-role.sh:ro
+    networks:
+      - donnees
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  authentik-server:
+    extends:
+      file: base.yaml
+      service: authentik-base
+    restart: unless-stopped
+    command: server
+    shm_size: 512mb
+    environment:
+      # Lus une seule fois, à la création du compte akadmin.
+      AUTHENTIK_BOOTSTRAP_EMAIL: ${ADMIN_COURRIEL:?}
+      AUTHENTIK_BOOTSTRAP_PASSWORD: ${AUTHENTIK_BOOTSTRAP_PASSWORD:?}
+    volumes:
+      - authentik:/data
+    networks:
+      - bord
+    depends_on:
+      authentik-role:
+        condition: service_completed_successfully
+    healthcheck: &authentik-sante
+      test: ["CMD", "ak", "healthcheck"]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      # Les migrations du premier démarrage ont pris 3 min sur un VPS.
+      start_period: 600s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-sso.rule=Host(`sso.${DOMAINE:?}`)
+      - traefik.http.services.${COMPOSE_PROJECT_NAME}-sso.loadbalancer.server.port=9000
+
+  authentik-worker:
+    extends:
+      file: base.yaml
+      service: authentik-base
+    restart: unless-stopped
+    command: worker
+    shm_size: 512mb
+    environment:
+      AUTHENTIK_BOOTSTRAP_EMAIL: ${ADMIN_COURRIEL:?}
+      AUTHENTIK_BOOTSTRAP_PASSWORD: ${AUTHENTIK_BOOTSTRAP_PASSWORD:?}
+    volumes:
+      - authentik:/data
+    networks:
+      - default
+    depends_on:
+      authentik-role:
+        condition: service_completed_successfully
+      # Docker initialise le volume à la création du premier conteneur qui le
+      # monte : deux créations simultanées se marchent dessus.
+      authentik-server:
+        condition: service_started
+    healthcheck: *authentik-sante
+
+networks:
+  # Accès à PostgreSQL. Sans sortie vers Internet.
+  donnees:
+    internal: true
+  # Réseau de Traefik, créé par le plan opérateur.
+  bord:
+    name: pme-bord
+    external: true
+
+volumes:
+  postgres:
+  authentik:

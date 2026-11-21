@@ -1,0 +1,23 @@
+# HTTPS avec certificats Let's Encrypt (défi TLS-ALPN, donc le port 443 doit
+# être joignable d'Internet). S'active dans operateur/.env :
+#   COMPOSE_FILE=compose.yaml:tls.yaml
+#   ACME_EMAIL=ops@exemple.ca
+# Les routeurs des clients ne changent pas : le TLS est porté par le point
+# d'entrée, pas par leurs labels.
+services:
+  traefik:
+    environment:
+      TRAEFIK_ENTRYPOINTS_WEB_HTTP_REDIRECTIONS_ENTRYPOINT_TO: websecure
+      TRAEFIK_ENTRYPOINTS_WEB_HTTP_REDIRECTIONS_ENTRYPOINT_SCHEME: https
+      TRAEFIK_ENTRYPOINTS_WEBSECURE_ADDRESS: ":443"
+      TRAEFIK_ENTRYPOINTS_WEBSECURE_HTTP_TLS_CERTRESOLVER: le
+      TRAEFIK_CERTIFICATESRESOLVERS_LE_ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL requis pour Let's Encrypt}
+      TRAEFIK_CERTIFICATESRESOLVERS_LE_ACME_STORAGE: /acme/acme.json
+      TRAEFIK_CERTIFICATESRESOLVERS_LE_ACME_TLSCHALLENGE: "true"
+    ports:
+      - "${PORT_HTTPS:-443}:443"
+    volumes:
+      - acme:/acme
+
+volumes:
+  acme:

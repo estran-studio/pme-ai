@@ -1,6 +1,6 @@
 # Suite de gestion PME auto-hébergée : architecture en oignon
 
-Analyse du 2026-11-20. État : exploration, rien n'est déployé ni testé.
+Analyse du 2026-11-20. État au 2026-11-21 : les anneaux 0, 1 et 5 et le plan opérateur (Traefik) existent dans le dépôt, et une première instance tourne, voir le [README](../README.md) et [Créer une instance](creer-une-instance.md). Le reste est à l'état d'analyse.
 
 ## Objectif
 
@@ -13,6 +13,8 @@ Point de départ : Odoo + Hermes, complétés par une couche collaboration, une 
 Hermes = [Hermes Agent de Nous Research](https://hermes-agent.nousresearch.com/docs/user-guide/features/overview), un agent IA et non une GED. Il va donc dans l'anneau extérieur, pas à côté d'Odoo.
 
 Capacités confirmées dans sa documentation : mémoire persistante, skills, tâches planifiées (cron), sous-agents, passerelles de messagerie, intégration MCP avec filtrage d'outils par serveur, API compatible OpenAI (utilisable derrière Open WebUI, LibreChat, etc.), exécution terminal.
+
+Licence : MIT, selon le [dépôt GitHub](https://github.com/NousResearch/hermes-agent/blob/main/LICENSE).
 
 ## L'oignon
 
@@ -62,7 +64,10 @@ Tout est isolé par client, sauf la passerelle de modèles et le GPU, mutualisé
 - **Hermes remplace une partie de la pile IA proposée.** Dify et AnythingLLM deviennent redondants.
 - **n8n n'est pas open source.** Selon [leur guide de licence](https://support.n8n.io/article/can-i-use-your-license-for-my-use-case), bâtir et opérer des workflows pour des clients est permis tant qu'ils n'ont aucun accès à l'éditeur. Une licence commerciale est requise si n8n est hébergé comme service ou si le client configure ses workflows, y compris via un agent IA agissant pour lui. Alternatives à évaluer : Windmill, Activepieces, Node-RED (licences non vérifiées).
 - **Open WebUI interdit la marque blanche.** Depuis la v0.6.6, [sa licence](https://docs.openwebui.com/license) interdit le rebranding et même une mention « Géré par X » au-delà de 50 utilisateurs. Le seuil est décrit comme agrégé ; à confirmer s'il s'additionne entre clients.
-- **Comptabilité Odoo Community.** Non vérifié : le rapprochement bancaire et les rapports financiers complets seraient en Enterprise et demanderaient des modules OCA en Community. À valider avec un comptable québécois (TPS/TVQ, paie) avant de promettre « toute la gestion ».
+- **Comptabilité : Odoo Community n'est pas à parité avec QuickBooks Online Canada.** Vérifié le 2026-11-21 sur une base Odoo 19 Community avec `l10n_ca` et sur les branches 19.0 d'OCA. À parité : plan comptable canadien, taxes TPS/TVH/TVQ/TVP, positions fiscales par province, verrouillage et piste d'audit. Absent de Community : états financiers (bilan, résultats), écran de déclaration TPS/TVQ, rapprochement bancaire, flux bancaires, import de relevés, OCR. OCA 19.0 ajoute grand livre, balance, comptes âgés (`account_financial_report`), un rapprochement en bêta (`account_reconcile_oca`) et l'import CAMT/CSV/QIF, mais ni OFX ni flux bancaires, et [OCA/l10n-canada](https://github.com/OCA/l10n-canada) est vide. La paie québécoise (T4, RL-1, relevé d'emploi) n'existe ni en Community ni dans la [paie Enterprise](https://www.odoo.com/documentation/19.0/applications/hr/payroll/payroll_localizations.html). Ne pas promettre « toute la gestion » : la paie, la T2/CO-17 et les déclarations restent chez le comptable ou dans un outil externe.
+- **Odoo 19 plutôt que 20.** Au 2026-11-21, la branche 20.0 d'[OCA/account-reconcile](https://github.com/OCA/account-reconcile) ne contient aucun module, contre quatre en 19.0. Le dépôt épingle donc Odoo 19.0, qui a déjà l'API JSON-2.
+- **Le serveur MCP d'Odoo n'est pas dans Community.** Odoo 20 [documente un serveur MCP intégré](https://www.odoo.com/documentation/20.0/applications/productivity/ai/mcp_server.html), mais le dossier `addons` de la branche 20.0 d'odoo/odoo ne contient aucun module `ai` ou `mcp`. Le dépôt embarque donc son propre serveur MCP (`anneaux/5-agents/mcp-odoo/`), au-dessus de l'API JSON-2.
+- **« L'IA écrit en brouillon » tient à deux verrous.** Un serveur MCP générique ([mcp-server-odoo](https://github.com/ivnvxd/mcp-server-odoo), essayé d'abord) laissait le compte de service passer un devis à l'état confirmé par une simple écriture du champ `state`. Le serveur maison n'écrit que sur une liste blanche de modèles, n'expose aucune action de validation et refuse toute écriture de `state` ; les groupes Odoo du compte de service bornent le reste. Limite connue : un champ autre que `state` qui piloterait un flux n'est pas couvert.
 - **Courriel auto-hébergé.** À laisser hors de l'oignon au départ : c'est le risque de support le plus élevé (délivrabilité), et la PME a déjà un courriel qui fonctionne.
 - **Trop de services pour un premier client.** Une dizaine de services par PME, c'est lourd à opérer seul.
 
@@ -73,11 +78,13 @@ Anneaux 0 + 1, Odoo Website comme vitrine, et Hermes branché sur Odoo par MCP. 
 ## Questions ouvertes
 
 - Moteur de workflows : n8n réservé à l'opérateur, ou un moteur sous licence OSI ?
-- Interface de chat : Open WebUI avec sa marque, ou un autre frontal devant l'API de Hermes ?
+- Interface de chat : la webapp de Hermes sert pour l'instant ; un frontal à la marque de l'opérateur reste à décider (Open WebUI interdit la marque blanche).
 - Inférence : API externe sans rétention au départ, ou GPU dédié dès le premier client ?
 - Comptabilité : Odoo Community + OCA suffit-il pour une PME québécoise ?
-- Licence de Hermes Agent : à confirmer avant usage commercial.
 
-## Prochaine étape proposée
+## Prochaines étapes
 
-Poser le squelette du dépôt avec un fichier Compose par anneau, pour que la règle 1 soit vérifiable en arrêtant un anneau à la fois.
+1. Authentik : activer le 2FA et restreindre l'accès aux applications, maintenant qu'Odoo et les agents s'y authentifient.
+2. Sauvegarder l'anneau 0 et le volume d'Odoo (Restic), avec un test de restauration.
+3. Comptabilité : évaluer les modules OCA 19.0 (rapports, rapprochement, import de relevés) avec un comptable.
+4. Ajouter les anneaux 2 à 4, une fois le moteur de workflows choisi.

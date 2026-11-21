@@ -1,0 +1,103 @@
+# Anneau 1 · Cœur métier
+# Odoo Community : source de vérité d'affaires. Ignore tout ce qui l'entoure.
+
+include:
+  - ../0-donnees/compose.yaml
+
+services:
+  odoo-role:
+    image: postgres:17
+    restart: "no"
+    entrypoint: ["/creer-role.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      ROLE: odoo
+      ROLE_PASSWORD: ${ODOO_DB_PASSWORD:?}
+      ROLE_CREATEDB: "1"
+    volumes:
+      - ../0-donnees/creer-role.sh:/creer-role.sh:ro
+    networks:
+      - donnees
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Enregistre Odoo comme application dans Authentik.
+  odoo-sso:
+    extends:
+      file: ../0-donnees/base.yaml
+      service: authentik-base
+    restart: "no"
+    entrypoint: ["/appliquer-blueprint.sh", "pme/odoo.yaml"]
+    environment:
+      ODOO_URL: https://odoo.${DOMAINE:?}
+      ODOO_SSO_SECRET: ${ODOO_SSO_SECRET:?}
+    volumes:
+      - ./sso.yaml:/blueprints/pme/odoo.yaml:ro
+      - ../0-donnees/appliquer-blueprint.sh:/appliquer-blueprint.sh:ro
+    depends_on:
+      authentik-server:
+        condition: service_healthy
+
+  odoo-init:
+    extends:
+      file: base.yaml
+      service: odoo-base
+    restart: "no"
+    entrypoint: ["/init.sh"]
+    environment:
+      # Identifiant de l'administrateur : le même courriel que dans Authentik.
+      ADMIN_COURRIEL: ${ADMIN_COURRIEL:?}
+      ODOO_ADMIN_PASSWORD: ${ODOO_ADMIN_PASSWORD:?}
+      ODOO_LANGUE: ${ODOO_LANGUE:?}
+      ODOO_PAYS: ${ODOO_PAYS:?}
+      ODOO_MODULES: ${ODOO_MODULES:?}
+      SSO_URL: https://sso.${DOMAINE:?}
+      ODOO_SSO_SECRET: ${ODOO_SSO_SECRET:?}
+    volumes:
+      - ./init.sh:/init.sh:ro
+      - ./sso.py:/sso.py:ro
+    depends_on:
+      odoo-role:
+        condition: service_completed_successfully
+
+  odoo:
+    extends:
+      file: base.yaml
+      service: odoo-base
+    restart: unless-stopped
+    networks:
+      - coeur
+      - bord
+    # Odoo valide les jetons auprès d'Authentik par son nom public, donc en
+    # passant par Traefik (adresse fixée dans operateur/compose.yaml).
+    extra_hosts:
+      - sso.${DOMAINE:?}:172.31.255.2
+    depends_on:
+      odoo-init:
+        condition: service_completed_successfully
+      odoo-sso:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:8069/web/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-odoo.rule=Host(`odoo.${DOMAINE:?}`)
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-odoo.service=${COMPOSE_PROJECT_NAME}-odoo
+      - traefik.http.services.${COMPOSE_PROJECT_NAME}-odoo.loadbalancer.server.port=8069
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-odoo-ws.rule=Host(`odoo.${DOMAINE:?}`) && PathPrefix(`/websocket`)
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-odoo-ws.service=${COMPOSE_PROJECT_NAME}-odoo-ws
+      - traefik.http.services.${COMPOSE_PROJECT_NAME}-odoo-ws.loadbalancer.server.port=8072
+
+networks:
+  # API d'Odoo. Un anneau extérieur qui consomme Odoo se branche ici.
+  coeur:
+
+volumes:
+  odoo:

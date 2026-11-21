@@ -1,0 +1,18 @@
+# Gabarit d'un conteneur Odoo relié à la base du client. N'est jamais démarré tel
+# quel : les services qui exécutent du code Odoo l'étendent (`extends`), pour
+# partager la même image et les mêmes accès.
+services:
+  odoo-base:
+    # Image construite ici (Dockerfile) : Odoo et les modules OCA de la pile.
+    image: pme-odoo:19.0-20261112
+    build: .
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: odoo
+      PGPASSWORD: ${ODOO_DB_PASSWORD:?}
+    volumes:
+      - odoo:/var/lib/odoo
+      - ./odoo.conf:/etc/odoo/odoo.conf:ro
+    networks:
+      - donnees

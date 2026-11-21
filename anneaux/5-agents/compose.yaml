@@ -1,0 +1,131 @@
+# Anneau 5 · Agents IA
+# Hermes agit sur Odoo par MCP, avec un compte de service restreint. Rien ici
+# n'est une source de vérité : mémoire et sessions de l'agent sont du dérivé.
+
+include:
+  - ../1-coeur/compose.yaml
+
+services:
+  agent-compte-odoo:
+    extends:
+      file: ../1-coeur/base.yaml
+      service: odoo-base
+    restart: "no"
+    user: root
+    entrypoint: ["/compte-odoo.sh"]
+    environment:
+      AGENT_ODOO_GROUPES: ${AGENT_ODOO_GROUPES:?}
+    volumes:
+      - agent-cles:/run/agent
+      - ./compte-odoo.sh:/compte-odoo.sh:ro
+      - ./compte-odoo.py:/compte-odoo.py:ro
+    depends_on:
+      odoo:
+        condition: service_healthy
+
+  # Serveur MCP maison : outils de gestion au-dessus de l'API JSON-2 d'Odoo.
+  # Sans authentification côté MCP : seul Hermes le joint, par le réseau
+  # `agents`. Deux limites s'empilent : les droits Odoo du compte de service,
+  # puis la liste blanche d'écriture, en brouillon seulement.
+  odoo-mcp:
+    build: ./mcp-odoo
+    restart: unless-stopped
+    environment:
+      ODOO_URL: http://odoo:8069
+      ODOO_DB: odoo
+      ODOO_API_KEY_FILE: /run/agent/cle-odoo
+      ODOO_PUBLIC_URL: https://odoo.${DOMAINE:?}
+      ODOO_WRITE_MODELS: ${AGENT_ODOO_MODELES_ECRITURE-}
+    volumes:
+      - agent-cles:/run/agent:ro
+    networks:
+      - coeur
+      - agents
+    depends_on:
+      agent-compte-odoo:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+
+  # Enregistre la webapp des agents comme application dans Authentik.
+  agents-sso:
+    extends:
+      file: ../0-donnees/base.yaml
+      service: authentik-base
+    restart: "no"
+    entrypoint: ["/appliquer-blueprint.sh", "pme/agents.yaml"]
+    environment:
+      AGENTS_URL: https://agents.${DOMAINE:?}
+    volumes:
+      - ./sso.yaml:/blueprints/pme/agents.yaml:ro
+      - ../0-donnees/appliquer-blueprint.sh:/appliquer-blueprint.sh:ro
+    depends_on:
+      authentik-server:
+        condition: service_healthy
+
+  hermes:
+    image: nousresearch/hermes-agent:v0.23.3
+    restart: unless-stopped
+    command: gateway run
+    environment:
+      # Un script de démarrage en échec arrête le conteneur, au lieu de laisser
+      # tourner un agent à moitié configuré.
+      S6_BEHAVIOUR_IF_STAGE2_FAILS: "2"
+      API_SERVER_ENABLED: "true"
+      API_SERVER_HOST: 0.0.0.0
+      API_SERVER_KEY: ${HERMES_API_KEY:?}
+      # Fournisseur de modèles de Hermes : `custom` pour une passerelle
+      # compatible OpenAI (URL et clé), ou un fournisseur à connexion OAuth
+      # comme `openai-codex` (sans URL ni clé).
+      MODELES_FOURNISSEUR: ${MODELES_FOURNISSEUR:?}
+      MODELES_URL: ${MODELES_URL-}
+      MODELES_CLE: ${MODELES_CLE-}
+      MODELE: ${MODELE:?}
+      ENTREPRISE_NOM: ${ENTREPRISE_NOM:?}
+      ENTREPRISE_DESCRIPTION: ${ENTREPRISE_DESCRIPTION:?}
+      AGENTS_URL: https://agents.${DOMAINE:?}
+      # Connexion à la webapp par Authentik (OIDC, client public + PKCE).
+      HERMES_DASHBOARD_OIDC_ISSUER: https://sso.${DOMAINE:?}/application/o/agents/
+      HERMES_DASHBOARD_OIDC_CLIENT_ID: agents
+      HERMES_DASHBOARD_OIDC_SCOPES: openid profile email offline_access
+    volumes:
+      - hermes:/opt/data
+      - ./hermes.yaml:/etc/pme/hermes.yaml:ro
+      - ./hermes-init.sh:/etc/cont-init.d/016-pme:ro
+      - ./profils:/etc/pme/profils:ro
+    networks:
+      - agents
+      - bord
+    # Hermes joint Authentik par son nom public, donc en passant par Traefik
+    # (adresse fixée dans operateur/compose.yaml).
+    extra_hosts:
+      - sso.${DOMAINE:?}:172.31.255.2
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-agents.rule=Host(`agents.${DOMAINE:?}`)
+      - traefik.http.services.${COMPOSE_PROJECT_NAME}-agents.loadbalancer.server.port=9120
+    depends_on:
+      odoo-mcp:
+        condition: service_healthy
+      agents-sso:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:8642/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      # Le premier démarrage crée les profils avant de lancer la passerelle.
+      start_period: 300s
+
+networks:
+  # Hermes et ses serveurs MCP. Sans sortie vers Internet.
+  agents:
+    internal: true
+
+volumes:
+  hermes:
+  agent-cles:

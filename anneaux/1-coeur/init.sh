@@ -1,0 +1,25 @@
+#!/bin/bash
+# Crée la base Odoo au premier démarrage, installe les modules de ODOO_MODULES
+# qui ne le sont pas encore, puis branche la connexion sur Authentik. Idempotent.
+set -euo pipefail
+
+if ! psql --dbname odoo --command 'SELECT 1 FROM ir_module_module LIMIT 1' >/dev/null 2>&1; then
+    # Le pays fixe le plan comptable : il doit être posé avant d'installer `account`.
+    odoo db init odoo \
+        --language "$ODOO_LANGUE" --country "$ODOO_PAYS" \
+        --username "$ADMIN_COURRIEL" --password "$ODOO_ADMIN_PASSWORD"
+fi
+
+# auth_oidc : requis par sso.py, quel que soit le choix de modules du client.
+manquants=$(psql --dbname odoo --tuples-only --no-align --set modules="$ODOO_MODULES auth_oidc" <<'SQL'
+SELECT m FROM unnest(string_to_array(:'modules', ' ')) AS m
+WHERE NOT EXISTS (SELECT FROM ir_module_module WHERE name = m AND state = 'installed')
+SQL
+)
+
+if [ -n "$manquants" ]; then
+    # shellcheck disable=SC2086  # un argument par module
+    odoo module install --database odoo $manquants
+fi
+
+odoo shell --no-http </sso.py

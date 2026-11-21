@@ -1,0 +1,42 @@
+# Plan opérateur : un seul exemplaire par hôte, partagé entre les clients.
+# Traefik route par nom d'hôte vers les services qui portent traefik.enable=true
+# et qui sont branchés sur le réseau pme-bord.
+#
+# La configuration statique passe par l'environnement plutôt que par `command` :
+# Compose fusionne `environment` clé par clé, ce qui permet à tls.yaml d'ajouter
+# le HTTPS sans recopier ce fichier.
+name: pme-operateur
+
+services:
+  traefik:
+    image: traefik:v3.7
+    restart: unless-stopped
+    environment:
+      TRAEFIK_PROVIDERS_DOCKER: "true"
+      TRAEFIK_PROVIDERS_DOCKER_EXPOSEDBYDEFAULT: "false"
+      TRAEFIK_PROVIDERS_DOCKER_NETWORK: pme-bord
+      TRAEFIK_ENTRYPOINTS_WEB_ADDRESS: ":80"
+      TRAEFIK_PING: "true"
+    ports:
+      - "${PORT_HTTP:-80}:80"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      bord:
+        # Adresse fixe : les services d'un client qui en appellent un autre par
+        # son nom public (OIDC) la mettent dans leurs `extra_hosts`.
+        ipv4_address: 172.31.255.2
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+networks:
+  bord:
+    name: pme-bord
+    # Sous-réseau fixe : Hermes n'accepte les en-têtes de proxy que de là
+    # (anneaux/5-agents/hermes.yaml).
+    ipam:
+      config:
+        - subnet: 172.31.255.0/24

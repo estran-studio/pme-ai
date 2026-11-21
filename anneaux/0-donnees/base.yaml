@@ -1,0 +1,14 @@
+# Gabarit d'un conteneur Authentik relié à la base du client. N'est jamais
+# démarré tel quel : le serveur, le worker et les tâches qui enregistrent une
+# application dans Authentik l'étendent (`extends`).
+services:
+  authentik-base:
+    image: ghcr.io/goauthentik/server:2026.8.5
+    environment:
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?}
+      AUTHENTIK_POSTGRESQL__HOST: postgres
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_DB_PASSWORD:?}
+    networks:
+      - donnees
