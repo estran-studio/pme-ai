@@ -1,0 +1,17 @@
+# Blueprint Authentik : nom et logo de l'entreprise sur la marque par défaut.
+# Appliqué à chaque démarrage par le service authentik-marque, qui choisit le
+# logo du client ou, à défaut, celui d'Authentik.
+version: 1
+metadata:
+  name: pme-marque
+entries:
+  - model: authentik_brands.brand
+    identifiers:
+      domain: authentik-default
+    attrs:
+      # Sans ce champ, appliquer le blueprint retire à la marque son statut par
+      # défaut, et Authentik retombe sur sa propre marque.
+      default: true
+      branding_title: !Env ENTREPRISE_NOM
+      branding_logo: !Env MARQUE_LOGO
+      branding_favicon: !Env MARQUE_ICONE

@@ -46,6 +46,19 @@ Authentik (`sso.<domaine>`) est la seule porte d'entrée : `odoo.<domaine>` et `
 
 Odoo Community ne parle pas OpenID Connect : l'image d'Odoo (`anneaux/1-coeur/Dockerfile`) embarque le module OCA `auth_oidc`, tiré d'un commit épinglé. C'est aussi là que s'ajoutent d'autres modules OCA.
 
+## La marque
+
+Le nom et le logo de l'entreprise viennent du dossier du client : `ENTREPRISE_NOM` dans `clients/<nom>/.env` et `clients/<nom>/marque/logo.png`. Ils sont posés à chaque démarrage :
+
+| Où | Nom | Logo |
+|---|---|---|
+| Odoo : société, page de connexion, en-têtes des documents | oui | oui |
+| Odoo : site web (module `website`), tous les sites | oui | oui |
+| Authentik : titre, logo et icône des pages de connexion | oui | oui |
+| Agents : prompts des profils | oui | non |
+
+Le dossier du client fait foi : un nom ou un logo changé dans Odoo ou Authentik est remplacé au démarrage suivant. Sans `logo.png`, Authentik reprend son propre logo et Odoo garde le dernier posé. La webapp des agents garde la marque de Hermes, qui ne se configure pas.
+
 ## Vérifier l'oignon
 
 ```sh

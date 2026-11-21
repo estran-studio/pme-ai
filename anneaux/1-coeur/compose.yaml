@@ -40,6 +40,10 @@ services:
     depends_on:
       authentik-server:
         condition: service_healthy
+      # Rien d'autre n'attend cette tâche de l'anneau 0, et `up --wait` échoue
+      # sur une tâche terminée dont personne n'attend la fin.
+      authentik-marque:
+        condition: service_completed_successfully
 
   odoo-init:
     extends:
@@ -56,9 +60,12 @@ services:
       ODOO_MODULES: ${ODOO_MODULES:?}
       SSO_URL: https://sso.${DOMAINE:?}
       ODOO_SSO_SECRET: ${ODOO_SSO_SECRET:?}
+      ENTREPRISE_NOM: ${ENTREPRISE_NOM:?}
     volumes:
       - ./init.sh:/init.sh:ro
       - ./sso.py:/sso.py:ro
+      - ./marque.py:/marque.py:ro
+      - ../../clients/${CLIENT:?}/marque:/etc/pme/marque:ro
     depends_on:
       odoo-role:
         condition: service_completed_successfully

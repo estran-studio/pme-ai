@@ -1,6 +1,7 @@
 #!/bin/bash
 # Crée la base Odoo au premier démarrage, installe les modules de ODOO_MODULES
-# qui ne le sont pas encore, puis branche la connexion sur Authentik. Idempotent.
+# qui ne le sont pas encore, pose le nom et le logo de l'entreprise, puis branche
+# la connexion sur Authentik. Idempotent.
 set -euo pipefail
 
 if ! psql --dbname odoo --command 'SELECT 1 FROM ir_module_module LIMIT 1' >/dev/null 2>&1; then
@@ -23,3 +24,4 @@ if [ -n "$manquants" ]; then
 fi
 
 odoo shell --no-http </sso.py
+odoo shell --no-http </marque.py

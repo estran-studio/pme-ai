@@ -64,10 +64,12 @@ Le dernier argument est le forfait : `1-coeur` pour Odoo seul, `5-agents` pour O
 | `ADMIN_COURRIEL` | Courriel de l'administrateur. C'est son identifiant dans Authentik et dans Odoo ; lu à la création seulement. |
 | `ODOO_MODULES` | Modules Odoo à installer. Un module ajouté plus tard est installé au démarrage suivant. |
 | `ODOO_LANGUE`, `ODOO_PAYS` | Fixés à la création de la base ; le pays choisit le plan comptable. |
-| `ENTREPRISE_NOM`, `ENTREPRISE_DESCRIPTION` | L'entreprise telle que les agents la présentent, par exemple `estran` et `"studio, Québec, Canada"`. |
+| `ENTREPRISE_NOM`, `ENTREPRISE_DESCRIPTION` | Le nom tel qu'il s'affiche (Odoo, site web, Authentik, agents), par exemple `estran` ; la description sert aux agents, par exemple `"studio, Québec, Canada"`. |
 | `MODELES_FOURNISSEUR`, `MODELE` | `custom` avec `MODELES_URL` et `MODELES_CLE` pour une passerelle compatible OpenAI, ou `openai-codex` pour un compte ChatGPT (voir l'étape 3). |
 | `AGENT_ODOO_GROUPES` | Groupes Odoo du compte de service des agents : ce qu'ils peuvent lire. |
 | `AGENT_ODOO_MODELES_ECRITURE` | Vide : agents en lecture seule. Sinon les modèles où ils créent des brouillons, par exemple `crm.lead,sale.order`. |
+
+**Logo.** Déposer le logo dans `clients/acme/marque/logo.png` : PNG, de préférence sur fond transparent. Voir « La marque » plus bas.
 
 **Démarrer.**
 
@@ -120,6 +122,7 @@ Arrête chaque anneau à tour de rôle et échoue si un anneau plus central cess
 - **Ajouter une personne.** La créer dans Authentik (Annuaire → Utilisateurs), puis dans Odoo avec le même courriel comme identifiant, et relancer `docker compose up --detach` : Odoo relie ses utilisateurs internes à leur compte Authentik au démarrage, par le courriel. Pour les agents, le compte Authentik suffit, et tout compte admis y a les mêmes droits.
 - **Changer un réglage.** Modifier `clients/<nom>/.env`, puis `docker compose up --detach --wait`.
 - **Modifier le prompt d'un agent.** Les fichiers de `anneaux/5-agents/profils/` sont réécrits dans Hermes à chaque démarrage : ils se modifient dans le dépôt, pour tous les clients.
+- **Changer le nom ou le logo.** Modifier `ENTREPRISE_NOM` ou remplacer `marque/logo.png`, puis `docker compose up --detach --wait`. Voir « La marque ».
 - **Ajouter un module OCA.** Une ligne dans `anneaux/1-coeur/Dockerfile`, son nom dans `ODOO_MODULES`, puis `docker compose up --detach --wait --build`.
 - **Mettre à jour la pile.** Mettre le dépôt à jour sur l'hôte, puis `docker compose up --detach --wait --build` dans le dossier du client.
 - **Arrêter.** `docker compose down` garde les données. `docker compose down --volumes` les détruit : il n'y a pas encore de sauvegarde.
@@ -137,6 +140,7 @@ Les secrets d'un client ne vivent que dans `clients/<nom>/.env`, sur l'hôte, ho
 | Forfait | `5-agents` : Odoo 19 (CRM, ventes, facturation, calendrier, contacts), Authentik, Hermes |
 | Modèle | `openai-codex`, `gpt-5.6-luna` |
 | Agents | Lecture seule sur Odoo |
+| Marque | `estran`, logo repris de `https://estran.studio/logo.png` ; module `website` pas encore installé |
 
 Le dépôt de l'hôte est une copie, pas un clone. Pour y pousser l'état local puis l'appliquer :
 

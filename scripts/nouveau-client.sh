@@ -41,7 +41,8 @@ done
 
 secret() { openssl rand -hex 24; }
 
-mkdir -p "$dossier"
+# Logo de l'entreprise : déposer marque/logo.png (voir docs/creer-une-instance.md).
+mkdir -p "$dossier/marque"
 
 {
     echo "# Forfait de $nom : anneaux les plus extérieurs."
@@ -53,7 +54,13 @@ mkdir -p "$dossier"
 
 (umask 077 && cat >"$dossier/.env" <<EOF
 COMPOSE_PROJECT_NAME=pme-$nom
+CLIENT=$nom
 DOMAINE=$domaine
+
+# Entreprise : son nom est posé dans Odoo et Authentik à chaque démarrage, avec
+# le logo de marque/logo.png s'il existe. La description sert aux agents.
+ENTREPRISE_NOM=$nom
+ENTREPRISE_DESCRIPTION=
 
 # Compte unique de l'administrateur : ce courriel et AUTHENTIK_BOOTSTRAP_PASSWORD
 # ouvrent Authentik, Odoo et les agents. Lus à la création seulement.
@@ -76,10 +83,7 @@ ODOO_PAYS=CA
 ODOO_MODULES="crm sale_management account stock website"
 
 # Anneau 5 · Agents IA
-# À remplir avant de démarrer l'anneau 5 : l'entreprise telle que les agents la
-# présentent, et le fournisseur de modèles de Hermes.
-ENTREPRISE_NOM=$nom
-ENTREPRISE_DESCRIPTION=
+# À remplir avant de démarrer l'anneau 5 : le fournisseur de modèles de Hermes.
 # custom : passerelle compatible OpenAI, avec MODELES_URL et MODELES_CLE.
 # openai-codex : compte ChatGPT, sans URL ni clé ; se connecter une fois avec
 #   docker compose exec hermes hermes auth add openai-codex

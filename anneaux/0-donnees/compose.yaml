@@ -50,6 +50,8 @@ services:
       AUTHENTIK_BOOTSTRAP_PASSWORD: ${AUTHENTIK_BOOTSTRAP_PASSWORD:?}
     volumes:
       - authentik:/data
+      # Servi par Authentik comme fichier de médias (marque/logo.png).
+      - ../../clients/${CLIENT:?}/marque:/media/public/marque:ro
     networks:
       - bord
     depends_on:
@@ -66,6 +68,32 @@ services:
       - traefik.enable=true
       - traefik.http.routers.${COMPOSE_PROJECT_NAME}-sso.rule=Host(`sso.${DOMAINE:?}`)
       - traefik.http.services.${COMPOSE_PROJECT_NAME}-sso.loadbalancer.server.port=9000
+
+  # Nom et logo de l'entreprise sur les pages d'Authentik.
+  authentik-marque:
+    extends:
+      file: base.yaml
+      service: authentik-base
+    restart: "no"
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if [ -f /media/public/marque/logo.png ]; then
+          export MARQUE_LOGO=marque/logo.png MARQUE_ICONE=marque/logo.png
+        else
+          export MARQUE_LOGO=/static/dist/assets/icons/icon_left_brand.svg MARQUE_ICONE=/static/dist/assets/icons/icon.png
+        fi
+        exec /appliquer-blueprint.sh pme/marque.yaml
+    environment:
+      ENTREPRISE_NOM: ${ENTREPRISE_NOM:?}
+    volumes:
+      - ./marque.yaml:/blueprints/pme/marque.yaml:ro
+      - ./appliquer-blueprint.sh:/appliquer-blueprint.sh:ro
+      - ../../clients/${CLIENT:?}/marque:/media/public/marque:ro
+    depends_on:
+      authentik-server:
+        condition: service_healthy
 
   authentik-worker:
     extends:
