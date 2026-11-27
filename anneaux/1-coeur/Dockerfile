@@ -19,4 +19,7 @@ RUN tar -xzf /tmp/server-auth.tar.gz -C /opt/oca --strip-components=1 \
         server-auth-ae098695c12b50a2be99a8acde107705491d016a/auth_oidc \
     && rm /tmp/server-auth.tar.gz
 
+# Modules propres à la pile (addons/), dans un dossier à eux.
+COPY addons /opt/pme
+
 USER odoo

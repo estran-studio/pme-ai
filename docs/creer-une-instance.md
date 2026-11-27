@@ -62,6 +62,7 @@ Le dernier argument est le forfait : `1-coeur` pour Odoo seul, `5-agents` pour O
 | Variable | À mettre |
 |---|---|
 | `ADMIN_COURRIEL` | Courriel de l'administrateur. C'est son identifiant dans Authentik et dans Odoo ; lu à la création seulement. |
+| `ODOO_ADMIN_TOTP` | Secret hexadécimal de 20 octets, créé par `nouveau-client.sh`. Ne pas le changer sans reconfigurer l'application TOTP de secours. |
 | `ODOO_MODULES` | Modules Odoo à installer. Un module ajouté plus tard est installé au démarrage suivant. |
 | `ODOO_LANGUE`, `ODOO_PAYS` | Fixés à la création de la base ; le pays choisit le plan comptable. |
 | `ENTREPRISE_NOM`, `ENTREPRISE_DESCRIPTION` | Le nom tel qu'il s'affiche (Odoo, site web, Authentik, agents), par exemple `estran` ; la description sert aux agents, par exemple `"studio, Québec, Canada"`. |
@@ -90,10 +91,22 @@ docker compose exec authentik-server ak changepassword akadmin
 
 Sinon, le mot de passe initial est `AUTHENTIK_BOOTSTRAP_PASSWORD` dans le `.env` : la valeur seule, sans le nom de la variable. Elle ne sert qu'à la création du compte et n'est plus à jour après un changement.
 
+**Second facteur.** À la première connexion sur `https://sso.<domaine>`, Authentik exige de configurer une application TOTP ou une clé d'accès/WebAuthn. Ensuite, dans les réglages du compte (Appareils MFA), créer les codes de secours et les conserver hors de l'hôte. Le groupe `Gestion des comptes` permet de déléguer à un administrateur du client la création des utilisateurs et la gestion des groupes Authentik, sans lui donner les droits superutilisateur ni la gestion des appareils MFA. L'opérateur ajoute cet administrateur au groupe une seule fois ; cette délégation ne confère aucun droit dans Odoo. Les comptes du groupe `Agents` (ou `authentik Admins`) accèdent aux agents ; les autres reçoivent un refus. Aucun droit n'est attribué automatiquement aux nouveaux comptes.
+
 **Se connecter.** Ouvrir `https://sso.<domaine>` et entrer `akadmin` ou le courriel. La session vaut ensuite pour :
 
-- `https://agents.<domaine>`, qui renvoie de lui-même vers Authentik ;
-- `https://odoo.<domaine>`, par le bouton « Se connecter avec le compte de l'entreprise ». Le formulaire courriel et mot de passe au-dessus vérifie le mot de passe local d'Odoo (`ODOO_ADMIN_PASSWORD`), gardé en secours si Authentik est en panne.
+- `https://agents.<domaine>` si le compte appartient au groupe `Agents` ;
+- `https://odoo.<domaine>`, par le bouton « Se connecter avec le compte de l'entreprise », si le compte a déjà un utilisateur interne Odoo avec le même courriel. Odoo lie le compte à son identifiant Authentik stable à la première connexion ; aucun redémarrage n'est nécessaire et les comptes Authentik inconnus ne créent pas de compte Odoo.
+
+**Secours Odoo.** Le formulaire courriel/mot de passe local (`ODOO_ADMIN_PASSWORD`) fonctionne même si Authentik tombe ; il exige alors aussi un code de l'application TOTP du compte administrateur Odoo. Pour y ajouter le secret créé dans `.env`, imprimer l'URI sur le terminal de l'opérateur, puis l'ajouter à l'application TOTP :
+
+```sh
+docker compose run --rm --no-deps --entrypoint python3 odoo-init -c 'import os,base64,urllib.parse; e=os.environ; print("otpauth://totp/"+urllib.parse.quote(e["ENTREPRISE_NOM"]+": Odoo secours/"+e["ADMIN_COURRIEL"])+"?secret="+base64.b32encode(bytes.fromhex(e["ODOO_ADMIN_TOTP"])).decode()+"&issuer="+urllib.parse.quote(e["ENTREPRISE_NOM"]+": Odoo secours"))'
+```
+
+Cette URI est un secret. Ne pas la copier dans une commande shell ni dans un journal partagé. Odoo ne redemande pas ce code après une connexion Authentik, qui a déjà imposé son propre second facteur.
+
+**Perte de l'appareil MFA Authentik.** Utiliser un code de secours. Si tous les facteurs et codes sont perdus, l'opérateur disposant de l'accès au VPS peut désactiver le facteur perdu dans Authentik, puis faire réinscrire la personne. Le gestionnaire de comptes du client ne peut pas le faire. Si l'administrateur Odoo perd son application TOTP de secours, restaurer son secret `ODOO_ADMIN_TOTP` à partir du `.env` sauvegardé et réinscrire l'application.
 
 **Modèle des agents, si `MODELES_FOURNISSEUR=openai-codex`.** Hermes ouvre sa propre session sur le compte ChatGPT, conservée dans son volume :
 
@@ -119,7 +132,7 @@ Arrête chaque anneau à tour de rôle et échoue si un anneau plus central cess
 
 ## 5. Faire vivre l'instance
 
-- **Ajouter une personne.** La créer dans Authentik (Annuaire → Utilisateurs), puis dans Odoo avec le même courriel comme identifiant, et relancer `docker compose up --detach` : Odoo relie ses utilisateurs internes à leur compte Authentik au démarrage, par le courriel. Pour les agents, le compte Authentik suffit, et tout compte admis y a les mêmes droits.
+- **Ajouter une personne.** Le gestionnaire du client la crée dans Authentik (Annuaire → Utilisateurs), choisit son mot de passe et, si nécessaire, l'ajoute au groupe `Agents`. Pour Odoo, un administrateur **Odoo** doit aussi la créer comme utilisateur interne avec le même courriel ; le lien s'établit au premier SSO sans redémarrage. Un utilisateur Authentik sans compte Odoo est refusé par Odoo.
 - **Changer un réglage.** Modifier `clients/<nom>/.env`, puis `docker compose up --detach --wait`.
 - **Modifier le prompt d'un agent.** Les fichiers de `anneaux/5-agents/profils/` sont réécrits dans Hermes à chaque démarrage : ils se modifient dans le dépôt, pour tous les clients.
 - **Changer le nom ou le logo.** Modifier `ENTREPRISE_NOM` ou remplacer `marque/logo.png`, puis `docker compose up --detach --wait`. Voir « La marque ».

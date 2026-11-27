@@ -2,8 +2,8 @@
 # (client public, code d'autorisation + PKCE). Appliqué à chaque démarrage par
 # le service agents-sso.
 #
-# Tout utilisateur d'Authentik admis dans cette application agit sur les agents
-# avec les mêmes droits : la restreindre se fait dans Authentik.
+# Seuls les membres du groupe « Agents » et les administrateurs d'Authentik
+# entrent dans la webapp ; tous y ont les mêmes droits sur les agents.
 version: 1
 metadata:
   name: pme-agents
@@ -30,9 +30,30 @@ entries:
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-offline_access]]
   - model: authentik_core.application
+    id: application
     identifiers:
       slug: agents
     attrs:
       name: Agents
       provider: !KeyOf fournisseur
       meta_launch_url: !Env AGENTS_URL
+      # Un seul groupe lié suffit pour entrer.
+      policy_engine_mode: any
+  # Le groupe est créé vide : ses membres se gèrent dans Authentik, et le
+  # blueprint n'y touche plus ensuite.
+  - model: authentik_core.group
+    id: groupe
+    identifiers:
+      name: Agents
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf application
+      group: !KeyOf groupe
+    attrs:
+      order: 0
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf application
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 1

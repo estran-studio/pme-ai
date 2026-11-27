@@ -95,6 +95,20 @@ services:
       authentik-server:
         condition: service_healthy
 
+  # Second facteur obligatoire et rôle de gestion des comptes (securite.yaml).
+  authentik-securite:
+    extends:
+      file: base.yaml
+      service: authentik-base
+    restart: "no"
+    entrypoint: ["/appliquer-blueprint.sh", "pme/securite.yaml"]
+    volumes:
+      - ./securite.yaml:/blueprints/pme/securite.yaml:ro
+      - ./appliquer-blueprint.sh:/appliquer-blueprint.sh:ro
+    depends_on:
+      authentik-server:
+        condition: service_healthy
+
   authentik-worker:
     extends:
       file: base.yaml

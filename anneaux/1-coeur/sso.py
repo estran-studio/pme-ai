@@ -29,12 +29,7 @@ else:
 # Un seul fournisseur d'identité : celui d'Odoo.com est activé d'office.
 env.ref("auth_oauth.provider_openerp").enabled = False
 
-# Odoo ne relie pas de lui-même un utilisateur existant à son identité externe,
-# et n'en crée pas d'interne à la connexion. Le lien se fait donc ici, par le
-# courriel : même adresse dans Authentik et comme identifiant Odoo. Un
-# utilisateur ajouté ensuite est relié au prochain démarrage.
-for utilisateur in env["res.users"].search([("share", "=", False), ("login", "like", "@")]):
-    if utilisateur.oauth_provider_id != authentik or utilisateur.oauth_uid != utilisateur.login:
-        utilisateur.write({"oauth_provider_id": authentik.id, "oauth_uid": utilisateur.login})
+# Un utilisateur est relié à son compte Authentik à sa première connexion, par le
+# courriel (voir le module pme_sso).
 
 env.cr.commit()

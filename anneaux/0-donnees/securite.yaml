@@ -1,0 +1,45 @@
+# Blueprint Authentik : second facteur obligatoire et délégation de la gestion
+# des comptes. Appliqué à chaque démarrage par le service authentik-securite.
+version: 1
+metadata:
+  name: pme-securite
+entries:
+  # Étape de second facteur du flux de connexion par défaut : un compte sans
+  # appareil en configure un (application TOTP ou clé d'accès) avant d'entrer.
+  # Les codes de secours (static) valent comme second facteur une fois créés
+  # dans les réglages du compte, mais ne suffisent pas à l'inscription.
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    identifiers:
+      name: default-authentication-mfa-validation
+    attrs:
+      device_classes: [totp, webauthn, static]
+      not_configured_action: configure
+      configuration_stages:
+        - !Find [authentik_stages_authenticator_totp.authenticatortotpstage, [name, default-authenticator-totp-setup]]
+        - !Find [authentik_stages_authenticator_webauthn.authenticatorwebauthnstage, [name, default-authenticator-webauthn-setup]]
+
+  # Gestion des comptes, déléguée à un administrateur chez le client : créer et
+  # modifier des comptes, poser un mot de passe, gérer l'appartenance aux groupes.
+  # Authentik refuse à ce rôle l'entrée dans un groupe superutilisateur et
+  # l'attribution de rôles. Il ne gère pas les appareils de second facteur : un
+  # appareil perdu se remplace par un code de secours, ou par l'opérateur.
+  - model: authentik_rbac.role
+    id: role-gestion
+    identifiers:
+      name: Gestion des comptes
+    attrs:
+      permissions:
+        - authentik_rbac.access_admin_interface
+        - authentik_core.view_user
+        - authentik_core.add_user
+        - authentik_core.change_user
+        - authentik_core.reset_user_password
+        - authentik_core.view_group
+        - authentik_core.add_user_to_group
+        - authentik_core.remove_user_from_group
+  - model: authentik_core.group
+    identifiers:
+      name: Gestion des comptes
+    attrs:
+      roles:
+        - !KeyOf role-gestion

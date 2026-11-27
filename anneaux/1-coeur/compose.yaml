@@ -40,9 +40,11 @@ services:
     depends_on:
       authentik-server:
         condition: service_healthy
-      # Rien d'autre n'attend cette tâche de l'anneau 0, et `up --wait` échoue
+      # Rien d'autre n'attend ces tâches de l'anneau 0, et `up --wait` échoue
       # sur une tâche terminée dont personne n'attend la fin.
       authentik-marque:
+        condition: service_completed_successfully
+      authentik-securite:
         condition: service_completed_successfully
 
   odoo-init:
@@ -55,6 +57,8 @@ services:
       # Identifiant de l'administrateur : le même courriel que dans Authentik.
       ADMIN_COURRIEL: ${ADMIN_COURRIEL:?}
       ODOO_ADMIN_PASSWORD: ${ODOO_ADMIN_PASSWORD:?}
+      # Secret TOTP (hexadécimal) de la connexion de secours, voir secours.py.
+      ODOO_ADMIN_TOTP: ${ODOO_ADMIN_TOTP:?}
       ODOO_LANGUE: ${ODOO_LANGUE:?}
       ODOO_PAYS: ${ODOO_PAYS:?}
       ODOO_MODULES: ${ODOO_MODULES:?}
@@ -65,6 +69,7 @@ services:
       - ./init.sh:/init.sh:ro
       - ./sso.py:/sso.py:ro
       - ./marque.py:/marque.py:ro
+      - ./secours.py:/secours.py:ro
       - ../../clients/${CLIENT:?}/marque:/etc/pme/marque:ro
     depends_on:
       odoo-role:

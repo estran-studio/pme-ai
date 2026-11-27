@@ -74,8 +74,10 @@ AUTHENTIK_DB_PASSWORD=$(secret)
 
 # Anneau 1 · Cœur métier
 ODOO_DB_PASSWORD=$(secret)
-# Mot de passe local de l'administrateur Odoo, en secours si Authentik est en panne.
+# Connexion locale de l'administrateur Odoo, en secours si Authentik est en panne :
+# ce mot de passe, puis un code TOTP tiré de ce secret (voir docs/creer-une-instance.md).
 ODOO_ADMIN_PASSWORD=$(secret)
+ODOO_ADMIN_TOTP=$(openssl rand -hex 20)
 ODOO_SSO_SECRET=$(secret)
 # Fixés à la création de la base ; le pays choisit le plan comptable.
 ODOO_LANGUE=fr_CA

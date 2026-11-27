@@ -1,8 +1,8 @@
 # Blueprint Authentik : enregistre Odoo comme application OpenID Connect (code
 # d'autorisation). Appliqué à chaque démarrage par le service odoo-sso.
 #
-# Le `sub` est le courriel : c'est par lui qu'Odoo retrouve son utilisateur
-# (voir sso.py).
+# Le `sub` est l'identifiant Authentik haché, qui ne change pas avec le
+# courriel : Odoo y relie son utilisateur à la première connexion (pme_sso).
 version: 1
 metadata:
   name: pme-odoo
@@ -16,7 +16,7 @@ entries:
       client_id: odoo
       client_secret: !Env ODOO_SSO_SECRET
       grant_types: [authorization_code]
-      sub_mode: user_email
+      sub_mode: hashed_user_id
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
       invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
       signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]

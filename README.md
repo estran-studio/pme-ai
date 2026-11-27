@@ -38,13 +38,13 @@ Le premier démarrage crée les rôles PostgreSQL, la base Odoo avec ses modules
 
 ## Un seul compte
 
-Authentik (`sso.<domaine>`) est la seule porte d'entrée : `odoo.<domaine>` et `agents.<domaine>` y renvoient pour la connexion, et une session ouverte vaut pour les deux.
+Authentik (`sso.<domaine>`) exige TOTP ou WebAuthn à la première connexion. La session vaut ensuite pour Odoo et, si le compte appartient au groupe `Agents` ou `authentik Admins`, pour la webapp des agents.
 
-- **Administrateur** : `ADMIN_COURRIEL` (ou `akadmin`), avec le mot de passe initial `AUTHENTIK_BOOTSTRAP_PASSWORD` du `.env` ou celui posé par `ak changepassword`.
-- **Ajouter une personne** : la créer dans Authentik (Annuaire → Utilisateurs), puis dans Odoo avec le même courriel comme identifiant, et relancer `docker compose up --detach` : c'est au démarrage qu'Odoo relie ses utilisateurs internes à leur compte Authentik, par le courriel. Pour les agents, le compte Authentik suffit.
-- **Secours** : si Authentik est en panne, Odoo accepte encore `ADMIN_COURRIEL` avec `ODOO_ADMIN_PASSWORD`.
+- **Administrateur** : `ADMIN_COURRIEL` (ou `akadmin`), avec le mot de passe initial `AUTHENTIK_BOOTSTRAP_PASSWORD` du `.env` ou celui posé par `ak changepassword`. Créer des codes de secours dans les réglages du compte.
+- **Ajouter une personne** : la créer dans Authentik, puis, pour Odoo, créer un utilisateur interne avec le même courriel dans Odoo. Le lien SSO se fait à la première connexion ; aucun compte Odoo n'est créé par SSO. L'ajouter au groupe `Agents` si nécessaire. Le groupe `Gestion des comptes` délègue la gestion des comptes Authentik au client ; il ne confère pas de droits d'administration Odoo.
+- **Secours** : si Authentik est en panne, Odoo accepte `ADMIN_COURRIEL` avec `ODOO_ADMIN_PASSWORD` **et** un code TOTP tiré de `ODOO_ADMIN_TOTP` (voir [Créer une instance](docs/creer-une-instance.md#3-première-connexion)).
 
-Odoo Community ne parle pas OpenID Connect : l'image d'Odoo (`anneaux/1-coeur/Dockerfile`) embarque le module OCA `auth_oidc`, tiré d'un commit épinglé. C'est aussi là que s'ajoutent d'autres modules OCA.
+Odoo Community ne parle pas OpenID Connect : l'image d'Odoo (`anneaux/1-coeur/Dockerfile`) embarque le module OCA `auth_oidc`, tiré d'un commit épinglé, et `pme_sso` relie les comptes à l'identifiant Authentik stable. C'est aussi là que s'ajoutent d'autres modules OCA.
 
 ## La marque
 
@@ -84,12 +84,12 @@ Hermes sert un profil par fichier de `anneaux/5-agents/profils/` : `crm`, `finan
 - Hermes n'a ni terminal, ni fichiers, ni exécution de code, ni accès web : `anneaux/5-agents/hermes.yaml` est monté en lecture seule comme configuration imposée (« managed scope »), qui l'emporte, pour tous les profils, sur celle que l'agent peut modifier.
 - Il atteint Odoo uniquement par le serveur MCP de `anneaux/5-agents/mcp-odoo/`, sous le compte `agent-ia`, sans mot de passe, dont les droits sont les groupes Odoo de `AGENT_ODOO_GROUPES`. C'est Odoo qui refuse ce qui dépasse.
 - Le serveur MCP est en lecture seule tant que `AGENT_ODOO_MODELES_ECRITURE` est vide. Sinon il crée et modifie sur ces seuls modèles, n'expose aucune action de validation et refuse toute écriture du champ `state` : ce que l'agent crée reste en brouillon.
-- Tout compte Authentik admis dans l'application « Agents » a les mêmes droits sur les agents : la restreindre se fait dans Authentik.
+- Seuls les membres du groupe `Agents` ou les administrateurs Authentik ouvrent la webapp. Tous ont les mêmes droits sur les agents.
 - Le fournisseur de modèles se choisit par client avec `MODELES_FOURNISSEUR` : `custom` pour une passerelle compatible OpenAI (`MODELES_URL`, `MODELES_CLE`), ou un fournisseur à connexion comme `openai-codex` (compte ChatGPT). Dans ce cas, se connecter une fois avec `docker compose exec hermes hermes auth add openai-codex` : Hermes ouvre sa propre session, conservée dans son volume. Ne pas y copier le login d'un autre outil : le jeton de rafraîchissement est à usage unique.
 
 ## Pas encore là
 
 - Anneaux 2 (Nextcloud), 3 (vitrine, Chatwoot, Umami) et 4 (automatisation).
-- 2FA et restrictions d'accès par application dans Authentik : possibles, non configurés.
+- Codes de secours Authentik à inscrire manuellement pour les comptes déjà en service.
 - Un modèle par profil : tous les profils partagent `MODELE`.
 - Supervision, alertes en cas d'échec de sauvegarde, WireGuard, Coolify.

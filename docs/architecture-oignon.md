@@ -84,8 +84,12 @@ Anneaux 0 + 1, Odoo Website comme vitrine, et Hermes branché sur Odoo par MCP. 
 
 ## Prochaines étapes
 
-1. Authentik : activer le 2FA et restreindre l'accès aux applications, maintenant qu'Odoo et les agents s'y authentifient.
-2. Comptabilité : évaluer les modules OCA 19.0 (rapports, rapprochement, import de relevés) avec un comptable.
-3. Ajouter les anneaux 2 à 4, une fois le moteur de workflows choisi.
+1. Alertes : échec des sauvegardes et des restaurations de contrôle, pannes de services et certificats ; canal ntfy ou courriel à choisir.
+2. Mises à jour des images épinglées, avec sauvegarde et retour arrière.
+3. Dépôt Git distant et clone sur l'hôte à la place de la copie rsync.
+4. Comptabilité : évaluer les modules OCA 19.0 (rapports, rapprochement, import de relevés) avec un comptable.
+5. Site web d'estran : installer `website` et les couleurs de l'entreprise.
+6. Agents : autoriser l'écriture des brouillons par `AGENT_ODOO_MODELES_ECRITURE` une fois les droits Odoo choisis.
+7. Ajouter les anneaux 2 à 4, une fois le moteur de workflows choisi (licence n8n).
 
-Fait : sauvegarde Restic de l'anneau 0, des volumes d'Odoo et des secrets de chaque client, avec un test de restauration hebdomadaire ([Créer une instance, étape 6](creer-une-instance.md#6-sauvegarder)).
+Fait : sauvegarde Restic de l'anneau 0, des volumes d'Odoo et des secrets de chaque client, avec un test de restauration hebdomadaire ([Créer une instance, étape 6](creer-une-instance.md#6-sauvegarder)). Authentik exige TOTP ou WebAuthn ; « Agents » est réservé à son groupe ou aux administrateurs. La délégation « Gestion des comptes » est prête, mais aucun membre n'est désigné sur estran ; `akadmin` doit encore inscrire son second facteur et des codes de secours. La connexion locale de secours d'Odoo exige désormais aussi TOTP.
