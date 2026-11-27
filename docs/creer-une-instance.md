@@ -125,9 +125,55 @@ Arrête chaque anneau à tour de rôle et échoue si un anneau plus central cess
 - **Changer le nom ou le logo.** Modifier `ENTREPRISE_NOM` ou remplacer `marque/logo.png`, puis `docker compose up --detach --wait`. Voir « La marque ».
 - **Ajouter un module OCA.** Une ligne dans `anneaux/1-coeur/Dockerfile`, son nom dans `ODOO_MODULES`, puis `docker compose up --detach --wait --build`.
 - **Mettre à jour la pile.** Mettre le dépôt à jour sur l'hôte, puis `docker compose up --detach --wait --build` dans le dossier du client.
-- **Arrêter.** `docker compose down` garde les données. `docker compose down --volumes` les détruit : il n'y a pas encore de sauvegarde.
+- **Arrêter.** `docker compose down` garde les données. `docker compose down --volumes` les détruit ; seule la dernière sauvegarde permet alors de revenir en arrière.
 
-Les secrets d'un client ne vivent que dans `clients/<nom>/.env`, sur l'hôte, hors du dépôt : ce fichier est à sauvegarder à part.
+## 6. Sauvegarder
+
+Un dépôt [Restic](https://restic.readthedocs.io/) par hôte, chiffré, hors de l'hôte. Chaque client y a ses instantanés sous son nom (`--host <client>`). Un instantané contient :
+
+- PostgreSQL entier (`pg_dumpall`) : bases d'Odoo et d'Authentik, rôles compris ;
+- les volumes Docker du client : fichiers joints d'Odoo, médias d'Authentik, et ceux des anneaux à venir ;
+- `clients/<nom>/` : `.env` (secrets), `compose.yaml`, `marque/`.
+
+Le volume brut de PostgreSQL n'est pas copié, et ceux des agents (`hermes`, `agent-cles`) non plus : c'est du dérivé (règle 3). Après une restauration sur un nouvel hôte, les agents repartent sans mémoire, et un fournisseur à connexion comme `openai-codex` demande une nouvelle connexion. La liste est `VOLUMES_EXCLUS` dans `scripts/sauvegarde-commun.sh`.
+
+**Écrire `operateur/sauvegarde.env` (une fois par hôte).** Il décrit le dépôt ; tout stockage reconnu par Restic convient. Avec Cloudflare R2 : créer un bucket, puis un jeton d'API R2 « Object Read & Write » limité à ce bucket, qui donne une clé d'accès et un secret. L'URL du dépôt est l'adresse « S3 API » affichée dans les réglages du bucket, nom du bucket compris, précédée de `s3:`.
+
+```sh
+RESTIC_REPOSITORY=s3:https://<id-du-compte>.r2.cloudflarestorage.com/<bucket>
+RESTIC_PASSWORD=...
+AWS_ACCESS_KEY_ID=...
+AWS_SECRET_ACCESS_KEY=...
+AWS_DEFAULT_REGION=auto
+```
+
+Le mot de passe se génère sur l'hôte et les secrets s'y posent sans passer par l'historique du shell :
+
+```sh
+ssh -t <hôte> 'cd ~/pme-ai/operateur && umask 077 && read -r -p "URL du dépôt : " U && read -rs -p "Clé : " K && echo && read -rs -p "Secret : " S && echo && printf "RESTIC_REPOSITORY=%s\nRESTIC_PASSWORD=%s\nAWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\nAWS_DEFAULT_REGION=auto\n" "$U" "$(openssl rand -hex 24)" "$K" "$S" >sauvegarde.env'
+```
+
+**Copier tout `operateur/sauvegarde.env` dans un gestionnaire de mots de passe.** Le fichier ne se trouve pas dans les sauvegardes, puisqu'il sert à les ouvrir : sans `RESTIC_PASSWORD`, le dépôt est illisible, y compris pour l'opérateur.
+
+**Planifier.**
+
+```sh
+scripts/installer-sauvegarde.sh 03:30
+```
+
+Installe deux minuteries systemd de l'utilisateur : la sauvegarde de tous les clients chaque jour à l'heure donnée (heure de l'hôte), suivie de la rétention (7 quotidiennes, 4 hebdomadaires, 12 mensuelles), et le test de restauration de chacun le dimanche à midi. Le premier passage crée le dépôt. L'utilisateur doit avoir `linger` (`loginctl enable-linger`), sans quoi les minuteries ne tournent qu'en session ouverte. Les résultats sont dans `journalctl --user -u pme-sauvegarde -u pme-verification` : un échec n'alerte encore personne.
+
+**À la main.**
+
+| Commande | Effet |
+|---|---|
+| `scripts/sauvegarder.sh [client...]` | Sauvegarde les clients donnés, ou tous, sans les arrêter ; puis applique la rétention. |
+| `scripts/verifier-sauvegarde.sh [client]` | Test de restauration : vérifie un échantillon du dépôt, recharge le dump le plus récent dans un PostgreSQL jetable, et échoue si une base est vide ou si un fichier joint d'Odoo manque. Ne touche pas au client. |
+| `scripts/restaurer.sh <client> [instantané]` | **Destructif.** Remplace la base et les volumes sauvegardés du client par ceux de l'instantané (défaut : le plus récent), puis le redémarre. Demande de taper le nom du client ; `OUI=1` s'en dispense. |
+
+Pour lister les instantanés : `source scripts/sauvegarde-commun.sh && restic -- snapshots`.
+
+**Reprendre sur un nouvel hôte.** Préparer l'hôte (étape 1), y remettre `operateur/sauvegarde.env` depuis le gestionnaire de mots de passe, puis `scripts/restaurer.sh <client>` : sans `clients/<nom>/`, le script le restaure d'abord. Les enregistrements DNS sont à repointer si l'adresse change.
 
 ## Instance en service : estran
 
@@ -141,11 +187,12 @@ Les secrets d'un client ne vivent que dans `clients/<nom>/.env`, sur l'hôte, ho
 | Modèle | `openai-codex`, `gpt-5.6-luna` |
 | Agents | Lecture seule sur Odoo |
 | Marque | `estran`, logo repris de `https://estran.studio/logo.png` ; module `website` pas encore installé |
+| Sauvegardes | Cloudflare R2, bucket `estran-backup` ; chaque jour à 03:30 UTC, test de restauration le dimanche à 12:00 UTC (minuteries `pme-sauvegarde` et `pme-verification`) |
 
 Le dépôt de l'hôte est une copie, pas un clone. Pour y pousser l'état local puis l'appliquer :
 
 ```sh
-rsync -a --delete --exclude .git --exclude /clients/ --exclude /operateur/.env ./ ovh:pme-ai/
+rsync -a --delete --exclude .git --exclude /clients/ --exclude /operateur/.env --exclude /operateur/sauvegarde.env ./ ovh:pme-ai/
 ssh ovh 'cd ~/pme-ai/clients/estran && docker compose up --detach --wait --build'
 ```
 

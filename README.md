@@ -67,6 +67,16 @@ scripts/verifier-oignon.sh acme
 
 Arrête chaque anneau du client à tour de rôle, de l'extérieur vers le centre, et échoue si un service d'un anneau plus central cesse d'être sain. Le client est interrompu pendant la vérification.
 
+## Sauvegardes
+
+```sh
+scripts/installer-sauvegarde.sh 03:30     # une fois par hôte, après operateur/sauvegarde.env
+scripts/verifier-sauvegarde.sh acme       # test de restauration, sans toucher au client
+scripts/restaurer.sh acme                 # destructif : remet le dernier instantané
+```
+
+Restic, un dépôt chiffré par hôte, hors de l'hôte : chaque nuit, PostgreSQL (`pg_dumpall`), les volumes du client sauf ceux des agents (dérivés) et `clients/<nom>/`, secrets compris. Mise en place et reprise sur un nouvel hôte : [Créer une instance, étape 6](docs/creer-une-instance.md#6-sauvegarder).
+
 ## Les agents
 
 Hermes sert un profil par fichier de `anneaux/5-agents/profils/` : `crm`, `finance`, `ops` et `rh`. Le fichier est le prompt du rôle ; il est réécrit à chaque démarrage, donc il se modifie dans le dépôt. On choisit le profil dans la webapp.
@@ -82,4 +92,4 @@ Hermes sert un profil par fichier de `anneaux/5-agents/profils/` : `crm`, `finan
 - Anneaux 2 (Nextcloud), 3 (vitrine, Chatwoot, Umami) et 4 (automatisation).
 - 2FA et restrictions d'accès par application dans Authentik : possibles, non configurés.
 - Un modèle par profil : tous les profils partagent `MODELE`.
-- Sauvegardes (Restic), supervision, WireGuard, Coolify.
+- Supervision, alertes en cas d'échec de sauvegarde, WireGuard, Coolify.

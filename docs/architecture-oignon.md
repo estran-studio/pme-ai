@@ -85,6 +85,7 @@ Anneaux 0 + 1, Odoo Website comme vitrine, et Hermes branché sur Odoo par MCP. 
 ## Prochaines étapes
 
 1. Authentik : activer le 2FA et restreindre l'accès aux applications, maintenant qu'Odoo et les agents s'y authentifient.
-2. Sauvegarder l'anneau 0 et le volume d'Odoo (Restic), avec un test de restauration.
-3. Comptabilité : évaluer les modules OCA 19.0 (rapports, rapprochement, import de relevés) avec un comptable.
-4. Ajouter les anneaux 2 à 4, une fois le moteur de workflows choisi.
+2. Comptabilité : évaluer les modules OCA 19.0 (rapports, rapprochement, import de relevés) avec un comptable.
+3. Ajouter les anneaux 2 à 4, une fois le moteur de workflows choisi.
+
+Fait : sauvegarde Restic de l'anneau 0, des volumes d'Odoo et des secrets de chaque client, avec un test de restauration hebdomadaire ([Créer une instance, étape 6](creer-une-instance.md#6-sauvegarder)).

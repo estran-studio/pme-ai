@@ -1,3 +1,4 @@
 # Un dossier par client : secrets et choix de forfait, jamais dans ce dépôt.
 /clients/
 /operateur/.env
+/operateur/sauvegarde.env
