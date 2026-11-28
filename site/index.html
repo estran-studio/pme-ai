@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pme-ai — une suite de gestion qui pousse par anneaux</title>
+<meta name="description" content="Suite de gestion open source et auto-hébergée pour PME : Odoo, identité unique et agents IA, organisés en anneaux qui s'ajoutent sans toucher au cœur.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sol: #0e120f;
+    --sol-2: #141a15;
+    --sol-3: #1b231c;
+    --fil: #2a352b;
+    --os: #e6e2d3;
+    --gris: #8c937f;
+    --c0: #e0a04a;   /* aubier : données */
+    --c1: #c3633a;   /* cœur */
+    --c2: #b9a25c;
+    --c3: #8fa77d;
+    --c4: #6f9a93;
+    --c5: #cdd56b;   /* lichen : agents */
+    --display: "Syne", "Avenir Next", "Futura", sans-serif;
+    --texte: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background-color: var(--sol);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.9 0 0 0 0 0.88 0 0 0 0 0.8 0 0 0 0.035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    color: var(--os);
+    font: 400 17px/1.6 var(--texte);
+    overflow-x: hidden;
+  }
+  a { color: var(--c5); }
+  code { font: 0.86em var(--mono); color: var(--c0); }
+  .large { max-width: 1180px; margin: 0 auto; padding: 0 2rem; }
+
+  /* ---------- en-tête ---------- */
+  .barre { display: flex; justify-content: space-between; align-items: center; padding: 1.6rem 0; font: 500 0.78rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gris); position: relative; z-index: 2; }
+  .barre b { font: 800 1.05rem var(--display); letter-spacing: 0; text-transform: none; color: var(--os); }
+  .barre nav a { color: var(--gris); text-decoration: none; margin-left: 1.6rem; }
+  .barre nav a:hover { color: var(--os); }
+
+  .hero { position: relative; min-height: 88vh; display: flex; align-items: center; }
+  .hero-arbre { position: absolute; right: -16vw; top: 50%; transform: translateY(-50%); width: min(66vw, 860px); opacity: 0.95; pointer-events: none; }
+  .hero-texte { position: relative; z-index: 1; max-width: 37rem; }
+  .sur-titre { font: 500 0.78rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--c0); }
+  h1 { font: 800 clamp(2.6rem, 5.2vw, 4.4rem)/1 var(--display); letter-spacing: -0.035em; margin: 1.2rem 0 1.6rem; }
+  h1 span { color: var(--c5); }
+  .hero p { font-size: 1.2rem; color: #c9c6b8; max-width: 31rem; }
+  .defile { margin-top: 3rem; font: 0.78rem var(--mono); color: var(--gris); letter-spacing: 0.08em; }
+  .defile::before { content: ""; display: inline-block; width: 3rem; height: 1px; background: var(--gris); vertical-align: middle; margin-right: 0.8rem; }
+
+  /* ---------- sections ---------- */
+  section { padding: 8rem 0 2rem; position: relative; }
+  .numero { font: 500 0.78rem var(--mono); color: var(--gris); letter-spacing: 0.1em; display: flex; align-items: center; gap: 1rem; margin-bottom: 1.4rem; }
+  .numero::after { content: ""; flex: 0 0 4rem; height: 1px; background: var(--fil); }
+  h2 { font: 700 clamp(2rem, 4.2vw, 3.3rem)/1.04 var(--display); letter-spacing: -0.03em; margin: 0 0 1.4rem; max-width: 18ch; }
+  .chapeau { font-size: 1.12rem; color: #bdbaac; max-width: 38rem; margin: 0 0 3.5rem; }
+
+  /* ---------- principes ---------- */
+  .principes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3rem; }
+  .principe svg { width: 120px; height: 120px; display: block; margin-bottom: 1.4rem; }
+  .principe h3 { font: 700 1.25rem/1.2 var(--display); margin: 0 0 0.6rem; letter-spacing: -0.01em; }
+  .principe p { color: var(--gris); margin: 0; }
+
+  /* ---------- coupe interactive ---------- */
+  .coupe { display: grid; grid-template-columns: 1.05fr 1fr; gap: 4rem; align-items: center; }
+  .coupe svg { width: 100%; height: auto; }
+  .coupe .bande { cursor: pointer; transition: fill-opacity 0.25s; fill-opacity: 0; }
+  .coupe .bande.active { fill-opacity: 0.16; }
+  .coupe .anneau-trait { transition: stroke-width 0.25s, opacity 0.25s; }
+  .coupe.focus .anneau-trait { opacity: 0.35; }
+  .coupe.focus .anneau-trait.active { opacity: 1; stroke-width: 3.2; }
+
+  .couches { list-style: none; margin: 0; padding: 0; }
+  .couches li { display: grid; grid-template-columns: 2.6rem 1fr auto; gap: 0 1rem; padding: 1rem 0; border-top: 1px solid var(--fil); cursor: pointer; transition: background 0.2s; }
+  .couches li:last-child { border-bottom: 1px solid var(--fil); }
+  .couches .n { font: 800 1.5rem/1 var(--display); color: var(--c); }
+  .couches h3 { font: 700 1.1rem/1.2 var(--display); margin: 0.1rem 0 0; }
+  .couches p { grid-column: 2 / 4; margin: 0; max-height: 0; overflow: hidden; color: var(--gris); font-size: 0.95rem; transition: max-height 0.35s, margin 0.35s; }
+  .couches li.active p { max-height: 8rem; margin-top: 0.5rem; }
+  .couches .outils { display: block; font: 0.78rem var(--mono); color: #a7ad98; margin-top: 0.4rem; }
+  .couches .etat { font: 500 0.7rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; align-self: center; }
+  .etat.oui { color: var(--c5); }
+  .etat.non { color: var(--gris); }
+
+  /* ---------- forfaits ---------- */
+  .souches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; align-items: start; }
+  .souche { text-align: center; }
+  .souche svg { width: 100%; max-width: 280px; height: auto; }
+  .souche h3 { font: 700 1.3rem var(--display); margin: 1rem 0 0.3rem; }
+  .souche .compo { font: 0.78rem var(--mono); color: var(--c0); letter-spacing: 0.06em; }
+  .souche p { color: var(--gris); font-size: 0.95rem; max-width: 18rem; margin: 0.6rem auto 0; }
+
+  /* ---------- IA ---------- */
+  .flux svg { width: 100%; height: auto; display: block; }
+  .gardes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3rem; margin-top: 2.5rem; }
+  .garde .k { font: 500 0.75rem var(--mono); color: var(--c5); letter-spacing: 0.1em; }
+  .garde h3 { font: 700 1.15rem var(--display); margin: 0.4rem 0 0.5rem; }
+  .garde p { color: var(--gris); margin: 0; font-size: 0.97rem; }
+
+  /* ---------- forêt ---------- */
+  .foret svg { width: 100%; height: auto; display: block; }
+  .foret-legende { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3rem; margin-top: 2rem; }
+  .foret-legende b { font: 700 1.05rem var(--display); display: block; margin-bottom: 0.3rem; }
+  .foret-legende span { color: var(--gris); font-size: 0.95rem; }
+
+  /* ---------- pile ---------- */
+  .pile { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border-top: 1px solid var(--fil); }
+  .brique { padding: 1.6rem 1.4rem 1.6rem 0; border-bottom: 1px solid var(--fil); }
+  .brique .c { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--c); margin-right: 0.5rem; }
+  .brique b { font: 700 1.05rem var(--display); }
+  .brique span { display: block; color: var(--gris); font-size: 0.92rem; margin-top: 0.3rem; }
+
+  /* ---------- croissance ---------- */
+  .croissance { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4rem; }
+  .croissance h3 { font: 500 0.78rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--gris); margin: 0 0 1rem; }
+  .croissance ul { list-style: none; margin: 0; padding: 0; }
+  .croissance li { padding: 0.75rem 0 0.75rem 1.8rem; border-top: 1px solid var(--fil); position: relative; }
+  .croissance li::before { content: ""; position: absolute; left: 0; top: 1.15rem; width: 0.7rem; height: 0.7rem; border-radius: 50%; }
+  .fait li::before { background: var(--c5); }
+  .avenir li::before { border: 1px dashed var(--gris); }
+  .avenir li { color: #b5b2a4; }
+
+  /* ---------- démarrer ---------- */
+  .terminal { background: #0a0d0b; border: 1px solid var(--fil); border-radius: 4px; padding: 1.6rem 1.8rem; font: 0.88rem/1.8 var(--mono); overflow-x: auto; white-space: pre; color: var(--os); }
+  .terminal i { font-style: normal; color: var(--gris); }
+  .terminal em { font-style: normal; color: var(--c5); }
+
+  footer { margin-top: 8rem; padding: 2.5rem 0; border-top: 1px solid var(--fil); font: 0.8rem var(--mono); color: var(--gris); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+  footer a { color: var(--gris); margin-left: 1.4rem; }
+
+  @media (max-width: 900px) {
+    .barre nav { display: none; }
+    .hero { min-height: auto; padding: 4rem 0 2rem; flex-direction: column; }
+    .hero-arbre { position: static; transform: none; width: 110%; margin: 2rem -5% 0; }
+    .principes, .gardes, .foret-legende, .croissance { grid-template-columns: 1fr; gap: 2.2rem; }
+    .coupe { grid-template-columns: 1fr; gap: 2rem; }
+    .souches { grid-template-columns: 1fr; gap: 3rem; }
+    .pile { grid-template-columns: 1fr 1fr; }
+    section { padding-top: 5rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="large">
+  <div class="barre">
+    <b>pme-ai</b>
+    <nav>
+      <a href="#idee">L'idée</a>
+      <a href="#couches">Les couches</a>
+      <a href="#forfaits">Forfaits</a>
+      <a href="#ia">L'IA</a>
+      <a href="#demarrer">Démarrer</a>
+    </nav>
+  </div>
+</div>
+
+<header class="hero">
+  <svg class="hero-arbre" id="arbre-hero" viewBox="-30 -30 660 660" aria-hidden="true"></svg>
+  <div class="large" style="width:100%">
+    <div class="hero-texte">
+      <div class="sur-titre">Suite de gestion open source pour PME</div>
+      <h1>Une entreprise, ça pousse <span>par anneaux.</span></h1>
+      <p>Odoo pour les affaires, un seul compte pour tout, des agents IA qui préparent le travail.
+        Auto-hébergé chez chaque client, et organisé comme un tronc : chaque couche s'ajoute autour des autres sans jamais toucher au cœur.</p>
+      <div class="defile">Faire défiler</div>
+    </div>
+  </div>
+</header>
+
+<section id="idee">
+  <div class="large">
+    <div class="numero">01 · L'idée</div>
+    <h2>Trois règles, et le reste en découle.</h2>
+    <p class="chapeau">La suite est découpée en anneaux de dépendances. Ce n'est pas qu'un dessin : le dépôt est construit pour que ces règles tiennent, et un script les vérifie.</p>
+    <div class="principes">
+      <div class="principe">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="54" fill="none" stroke="#2a352b"/>
+          <circle cx="60" cy="60" r="36" fill="none" stroke="#2a352b"/>
+          <circle cx="60" cy="60" r="16" fill="#c3633a"/>
+          <path d="M60 4 V36 M54 30 L60 38 L66 30" fill="none" stroke="#cdd56b" stroke-width="2"/>
+          <path d="M116 60 H86 M92 54 L84 60 L92 66" fill="none" stroke="#cdd56b" stroke-width="2"/>
+        </svg>
+        <h3>On dépend du centre, jamais de l'extérieur.</h3>
+        <p>Odoo ignore que l'IA existe. Retirer un anneau extérieur ne casse rien à l'intérieur : chaque couche est réellement optionnelle.</p>
+      </div>
+      <div class="principe">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="12" fill="#e0a04a"/>
+          <circle cx="60" cy="60" r="26" fill="none" stroke="#e0a04a" stroke-opacity="0.7"/>
+          <circle cx="60" cy="60" r="40" fill="none" stroke="#e0a04a" stroke-opacity="0.4" stroke-dasharray="2 4"/>
+          <circle cx="60" cy="60" r="54" fill="none" stroke="#e0a04a" stroke-opacity="0.2" stroke-dasharray="2 6"/>
+        </svg>
+        <h3>La vérité vit au centre.</h3>
+        <p>Données et identité sont au milieu. Ce qui est autour, comme la mémoire des agents, se régénère : c'est le centre qu'on sauvegarde.</p>
+      </div>
+      <div class="principe">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="54" fill="none" stroke="#2a352b"/>
+          <circle cx="60" cy="60" r="20" fill="#c3633a"/>
+          <rect x="74" y="36" width="3" height="48" fill="#cdd56b"/>
+          <rect x="84" y="36" width="3" height="48" fill="#cdd56b" opacity="0.7"/>
+          <rect x="94" y="36" width="3" height="48" fill="#cdd56b" opacity="0.4"/>
+          <path d="M112 60 H62" stroke="#e6e2d3" stroke-width="1.5" stroke-dasharray="3 3"/>
+        </svg>
+        <h3>L'IA écrit en brouillon.</h3>
+        <p>Les agents passent par l'API, avec un compte restreint et plusieurs verrous. Ils préparent ; un humain valide.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="couches">
+  <div class="large">
+    <div class="numero">02 · Les couches</div>
+    <h2>Six anneaux, du sol jusqu'à l'écorce.</h2>
+    <p class="chapeau">Survolez un anneau. Trois sont en service aujourd'hui, les autres sont dessinés et viendront s'ajouter autour.</p>
+    <div class="coupe" id="coupe">
+      <svg id="arbre-coupe" viewBox="-30 -30 660 660" role="img" aria-label="Coupe de tronc à six anneaux"></svg>
+      <ul class="couches" id="liste-couches">
+        <li data-i="0" style="--c: var(--c0)"><span class="n">0</span><h3>Données et identité</h3><span class="etat oui">en service</span>
+          <p>La seule partie irremplaçable : la base de données de toute la suite et la porte d'entrée unique. Une session ouverte vaut partout.<span class="outils">PostgreSQL · Authentik</span></p></li>
+        <li data-i="1" style="--c: var(--c1)"><span class="n">1</span><h3>Cœur métier</h3><span class="etat oui">en service</span>
+          <p>Clients, devis, factures, stocks, site web. La source de vérité de l'entreprise, avec les taxes et le plan comptable canadiens.<span class="outils">Odoo 19 Community · modules OCA</span></p></li>
+        <li data-i="2" style="--c: var(--c2)"><span class="n">2</span><h3>Espace de travail</h3><span class="etat non">à venir</span>
+          <p>Fichiers et documents partagés, édités à plusieurs.<span class="outils">Nextcloud · Collabora ou OnlyOffice</span></p></li>
+        <li data-i="3" style="--c: var(--c3)"><span class="n">3</span><h3>Vitrine</h3><span class="etat non">à venir</span>
+          <p>La seule face publique : site, portail client, clavardage avec les visiteurs, statistiques sans pistage.<span class="outils">Odoo Website · Chatwoot · Umami</span></p></li>
+        <li data-i="4" style="--c: var(--c4)"><span class="n">4</span><h3>Automatisation</h3><span class="etat non">à venir</span>
+          <p>Des flux prévisibles et vérifiables, déclenchés par ce qui se passe au cœur. Un flux comptable ne dépend jamais d'une IA.<span class="outils">moteur de workflows à choisir</span></p></li>
+        <li data-i="5" style="--c: var(--c5)"><span class="n">5</span><h3>Agents IA</h3><span class="etat oui">en service</span>
+          <p>Un assistant par rôle (ventes, finance, opérations, RH) qui lit et prépare dans Odoo. Rien de ce qu'il garde n'est irremplaçable.<span class="outils">Hermes Agent · serveur MCP Odoo</span></p></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="forfaits">
+  <div class="large">
+    <div class="numero">03 · Forfaits</div>
+    <h2>Chaque client a sa propre coupe.</h2>
+    <p class="chapeau">Un forfait, c'est simplement l'anneau le plus extérieur qu'on déploie : il emporte avec lui tout ce dont il dépend. On grandit en ajoutant une couche, sans migration.</p>
+    <div class="souches">
+      <div class="souche"><svg class="mini" data-anneaux="0,1" data-seed="11" viewBox="-10 -10 320 320" aria-hidden="true"></svg>
+        <h3>Essentiel</h3><div class="compo">ANNEAUX 0 + 1</div><p>Odoo complet, connexion unique, sauvegardes chaque nuit.</p></div>
+      <div class="souche"><svg class="mini" data-anneaux="0,1,5" data-seed="23" viewBox="-10 -10 320 320" aria-hidden="true"></svg>
+        <h3>Avec IA</h3><div class="compo">ANNEAUX 0 + 1 + 5</div><p>L'Essentiel, plus les assistants branchés sur Odoo. Les anneaux 2 à 4 ne sont pas requis.</p></div>
+      <div class="souche"><svg class="mini" data-anneaux="0,1,2,3,4,5" data-seed="37" viewBox="-10 -10 320 320" aria-hidden="true"></svg>
+        <h3>Complet</h3><div class="compo">ANNEAUX 0 → 5</div><p>Documents, vitrine et automatisation en plus, à mesure qu'ils arrivent.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="ia">
+  <div class="large">
+    <div class="numero">04 · L'IA</div>
+    <h2>Elle prépare. Vous validez.</h2>
+    <p class="chapeau">Entre une demande et les données de l'entreprise, trois barrières indépendantes. Si l'une cède, les deux autres tiennent.</p>
+    <div class="flux">
+      <svg viewBox="0 0 1100 230" role="img" aria-label="Une demande traverse l'agent, puis trois barrières, avant d'atteindre Odoo">
+        <defs>
+          <linearGradient id="voie" x1="0" x2="1">
+            <stop offset="0" stop-color="#e6e2d3" stop-opacity="0.15"/>
+            <stop offset="1" stop-color="#c3633a" stop-opacity="0.9"/>
+          </linearGradient>
+        </defs>
+        <path d="M70 115 C 250 60, 380 170, 560 115 S 870 70, 1010 115" fill="none" stroke="url(#voie)" stroke-width="2"/>
+        <path d="M70 115 C 250 60, 380 170, 560 115 S 870 70, 1010 115" fill="none" stroke="#e6e2d3" stroke-width="2" stroke-dasharray="2 14" opacity="0.6">
+          <animate attributeName="stroke-dashoffset" from="160" to="0" dur="4s" repeatCount="indefinite"/>
+        </path>
+        <g font-family="IBM Plex Mono, monospace" font-size="13" fill="#8c937f" text-anchor="middle">
+          <circle cx="70" cy="115" r="22" fill="#141a15" stroke="#e6e2d3"/>
+          <text x="70" y="175">vous</text>
+          <circle cx="250" cy="96" r="26" fill="#141a15" stroke="#cdd56b" stroke-width="2"/>
+          <text x="250" y="160">agent</text>
+
+          <g transform="translate(430 0)">
+            <rect x="-4" y="40" width="8" height="140" rx="2" fill="#cdd56b"/>
+            <text x="0" y="210" fill="#cdd56b">aucun outil</text>
+            <text x="0" y="28">1</text>
+          </g>
+          <g transform="translate(620 0)">
+            <rect x="-4" y="40" width="8" height="140" rx="2" fill="#cdd56b" opacity="0.8"/>
+            <text x="0" y="210" fill="#cdd56b">brouillon seulement</text>
+            <text x="0" y="28">2</text>
+          </g>
+          <g transform="translate(810 0)">
+            <rect x="-4" y="40" width="8" height="140" rx="2" fill="#cdd56b" opacity="0.6"/>
+            <text x="0" y="210" fill="#cdd56b">droits d'Odoo</text>
+            <text x="0" y="28">3</text>
+          </g>
+
+          <circle cx="1010" cy="115" r="38" fill="#c3633a" fill-opacity="0.18" stroke="#c3633a" stroke-width="2"/>
+          <circle cx="1010" cy="115" r="18" fill="#c3633a"/>
+          <text x="1010" y="182">Odoo</text>
+        </g>
+      </svg>
+    </div>
+    <div class="gardes">
+      <div class="garde"><div class="k">BARRIÈRE 1</div><h3>Un agent sans mains</h3><p>Ni terminal, ni fichiers, ni web, ni code. Sa seule prise sur le monde : les outils Odoo qu'on lui donne. Ces interdits sont imposés, il ne peut pas les lever.</p></div>
+      <div class="garde"><div class="k">BARRIÈRE 2</div><h3>Rien ne se valide tout seul</h3><p>En lecture seule par défaut. Si l'écriture est permise, c'est sur une liste de documents choisis, et tout ce qu'il crée reste en brouillon.</p></div>
+      <div class="garde"><div class="k">BARRIÈRE 3</div><h3>Odoo a le dernier mot</h3><p>L'agent a son propre compte, avec des droits ordinaires. Ce qui dépasse, c'est Odoo lui-même qui le refuse.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="foret">
+  <div class="large">
+    <div class="numero">05 · Exploitation</div>
+    <h2>Une forêt sur un seul serveur.</h2>
+    <p class="chapeau">Chaque client est un arbre à part : ses données, ses comptes, ses secrets. En dessous, un réseau commun que le client ne voit pas, qui route, chiffre et sauvegarde.</p>
+    <div class="foret"><svg id="svg-foret" viewBox="0 0 1100 380" role="img" aria-label="Plusieurs clients isolés reliés à un plan opérateur commun"></svg></div>
+    <div class="foret-legende">
+      <div><b>Isolé par client</b><span>Une instance par entreprise, rien de partagé entre elles. Le nom et le logo du client sont posés partout à chaque démarrage.</span></div>
+      <div><b>Sauvegardé chaque nuit</b><span>Base, fichiers et secrets, chiffrés et envoyés hors du serveur, avec un test de restauration qui ne touche pas au client.</span></div>
+      <div><b>HTTPS sans y penser</b><span>Certificats automatiques, que le serveur soit public ou caché derrière un VPN.</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="pile">
+  <div class="large">
+    <div class="numero">06 · Sous l'écorce</div>
+    <h2>Des logiciels libres, éprouvés.</h2>
+    <p class="chapeau">Pas de licence par utilisateur. Des versions épinglées, déployées avec Docker Compose.</p>
+    <div class="pile">
+      <div class="brique" style="--c: var(--c0)"><span class="c"></span><b>PostgreSQL</b><span>La base de toute la suite</span></div>
+      <div class="brique" style="--c: var(--c0)"><span class="c"></span><b>Authentik</b><span>Un compte, une connexion, partout</span></div>
+      <div class="brique" style="--c: var(--c1)"><span class="c"></span><b>Odoo Community</b><span>CRM, ventes, comptabilité, stocks, site</span></div>
+      <div class="brique" style="--c: var(--c1)"><span class="c"></span><b>Modules OCA</b><span>Ce qu'il manque à Odoo Community</span></div>
+      <div class="brique" style="--c: var(--c5)"><span class="c"></span><b>Hermes Agent</b><span>Les assistants IA, un profil par rôle</span></div>
+      <div class="brique" style="--c: var(--c5)"><span class="c"></span><b>Serveur MCP</b><span>Le pont, verrouillé, entre l'IA et Odoo</span></div>
+      <div class="brique" style="--c: var(--gris)"><span class="c"></span><b>Traefik</b><span>Adresses et certificats</span></div>
+      <div class="brique" style="--c: var(--gris)"><span class="c"></span><b>Restic</b><span>Sauvegardes chiffrées hors site</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="croissance">
+  <div class="large">
+    <div class="numero">07 · Croissance</div>
+    <h2>Où en est le tronc.</h2>
+    <div class="croissance">
+      <div class="fait">
+        <h3>En service</h3>
+        <ul>
+          <li>Données, identité et connexion unique</li>
+          <li>Odoo 19 Community à la marque du client</li>
+          <li>Assistants IA par rôle, écriture en brouillon</li>
+          <li>Sauvegardes nocturnes et test de restauration</li>
+          <li>Vérification automatique des anneaux</li>
+        </ul>
+      </div>
+      <div class="avenir">
+        <h3>Prochains anneaux</h3>
+        <ul>
+          <li>Double authentification et accès par application</li>
+          <li>Rapports comptables et rapprochement bancaire (OCA)</li>
+          <li>Espace de travail : fichiers et documents</li>
+          <li>Vitrine : portail, clavardage, statistiques</li>
+          <li>Automatisation, une fois le moteur choisi</li>
+          <li>Supervision et alertes</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="demarrer">
+  <div class="large">
+    <div class="numero">08 · Démarrer</div>
+    <h2>Planter un nouveau client.</h2>
+    <p class="chapeau">Un serveur avec Docker et un nom de domaine. Le guide complet est dans <a href="https://github.com/estran-studio/pme-ai/blob/main/docs/creer-une-instance.md">Créer une instance</a> (accès au dépôt requis).</p>
+<div class="terminal"><i># une fois par serveur</i>
+(cd operateur &amp;&amp; docker compose up --detach --wait)
+
+<i># par client : nom, domaine, anneau le plus extérieur</i>
+scripts/nouveau-client.sh <em>acme</em> <em>bureau.acme.ca</em> <em>5-agents</em>
+(cd clients/acme &amp;&amp; docker compose up --detach --wait --build)
+
+<i># → sso.bureau.acme.ca · odoo.bureau.acme.ca · agents.bureau.acme.ca</i></div>
+  </div>
+</section>
+
+<div class="large">
+  <footer>
+    <span>pme-ai · open source · auto-hébergé</span>
+    <span><a href="https://github.com/estran-studio/pme-ai">Dépôt</a><a href="https://github.com/estran-studio/pme-ai/blob/main/docs/architecture-oignon.md">Architecture</a><a href="https://github.com/estran-studio/pme-ai/blob/main/docs/creer-une-instance.md">Créer une instance</a></span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const COULEURS = ["#e0a04a", "#c3633a", "#b9a25c", "#8fa77d", "#6f9a93", "#cdd56b"];
+  const FAITS = new Set([0, 1, 5]);
+
+  function alea(graine) {
+    return () => {
+      graine = (graine + 0x6d2b79f5) | 0;
+      let t = Math.imul(graine ^ (graine >>> 15), 1 | graine);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function el(nom, attrs, parent) {
+    const e = document.createElementNS(NS, nom);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // Un tronc : une déformation commune à tous les cernes, plus un léger bruit
+  // propre à chacun, comme dans une vraie coupe.
+  function tronc(graine, cx, cy) {
+    const r = alea(graine);
+    const harmo = [2, 3, 4, 5, 7].map((k) => ({ k, a: (0.05 / k) * (0.6 + r()), p: r() * 6.283 }));
+    const excentre = { x: (r() - 0.5) * 0.12, y: (r() - 0.5) * 0.12 };
+    return function cerne(rayon, bruit = 1) {
+      const n = 96, pts = [];
+      const loc = [6, 9, 13].map((k) => ({ k, a: 0.004 * bruit * r(), p: r() * 6.283 }));
+      for (let i = 0; i < n; i++) {
+        const t = (i / n) * Math.PI * 2;
+        let f = 1;
+        for (const h of harmo) f += h.a * Math.sin(h.k * t + h.p) * Math.min(1, rayon / 120);
+        for (const h of loc) f += h.a * Math.sin(h.k * t + h.p);
+        const ro = rayon * f;
+        // le cœur est décentré : les cernes extérieurs sont plus larges d'un côté
+        pts.push([cx + excentre.x * (300 - rayon) * 0.25 + ro * Math.cos(t), cy + excentre.y * (300 - rayon) * 0.25 + ro * Math.sin(t)]);
+      }
+      let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+      for (let i = 0; i < n; i++) {
+        const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+        const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+        const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+        d += `C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+      }
+      return d + "Z";
+    };
+  }
+
+  // Dessine une coupe. `anneaux` : indices des couches présentes, du centre vers
+  // l'extérieur ; `rayons` : rayon extérieur de chacune.
+  function coupe(svg, { graine, anneaux, rayons, cx, cy, ecorce, cernes = 5, bandes = false }) {
+    const cerne = tronc(graine, cx, cy);
+    const r = alea(graine * 7 + 1);
+    const g = el("g", {}, svg);
+    el("path", { d: cerne(ecorce), fill: "#141a15" }, g);
+    // écorce
+    el("path", { d: cerne(ecorce), fill: "none", stroke: "#3b3328", "stroke-width": ecorce * 0.05 }, g);
+    el("path", { d: cerne(ecorce * 0.975, 2), fill: "none", stroke: "#2a241c", "stroke-width": 1.5 }, g);
+
+    let precedent = 0;
+    const traits = [], zones = [];
+    anneaux.forEach((idx, j) => {
+      const R = rayons[j];
+      // cernes de croissance fins entre deux couches
+      for (let k = 1; k <= cernes; k++) {
+        const rr = precedent + ((R - precedent) * k) / (cernes + 1) + (r() - 0.5) * 3;
+        el("path", { d: cerne(rr, 2), fill: "none", stroke: "#e6e2d3", "stroke-opacity": 0.05 + r() * 0.06, "stroke-width": 0.8 }, g);
+      }
+      if (bandes) {
+        const z = el("path", { d: cerne(R) + cerne(precedent || 0.1), "fill-rule": "evenodd", fill: COULEURS[idx], class: "bande", "data-i": idx }, g);
+        zones.push(z);
+      }
+      const t = el("path", {
+        d: cerne(R), fill: "none", stroke: COULEURS[idx], "stroke-width": FAITS.has(idx) ? 2 : 1.3,
+        "stroke-dasharray": FAITS.has(idx) ? "none" : "3 6", class: "anneau-trait", "data-i": idx,
+        opacity: FAITS.has(idx) ? 1 : 0.75,
+      }, g);
+      traits.push(t);
+      precedent = R;
+    });
+    // moelle
+    el("circle", { cx: cx + (r() - 0.5) * 4, cy: cy + (r() - 0.5) * 4, r: Math.max(3, rayons[0] * 0.08), fill: COULEURS[anneaux[0]] }, g);
+    // fentes de séchage
+    for (let k = 0; k < 2; k++) {
+      const a = r() * 6.283, l0 = ecorce * (0.55 + r() * 0.2), l1 = ecorce * 0.98;
+      const ax = Math.cos(a), ay = Math.sin(a), px = -ay * 2.5, py = ax * 2.5;
+      el("path", {
+        d: `M${cx + ax * l1 + px} ${cy + ay * l1 + py} L${cx + ax * l0} ${cy + ay * l0} L${cx + ax * l1 - px} ${cy + ay * l1 - py}Z`,
+        fill: "#0e120f",
+      }, g);
+    }
+    return { traits, zones };
+  }
+
+  // Héros : le grand tronc complet
+  coupe(document.getElementById("arbre-hero"), {
+    graine: 5, anneaux: [0, 1, 2, 3, 4, 5], rayons: [52, 102, 150, 195, 236, 272], cx: 300, cy: 300, ecorce: 292, cernes: 7,
+  });
+
+  // Coupe interactive
+  const svgCoupe = document.getElementById("arbre-coupe");
+  const { traits, zones } = coupe(svgCoupe, {
+    graine: 19, anneaux: [0, 1, 2, 3, 4, 5], rayons: [58, 108, 154, 197, 236, 270], cx: 300, cy: 300, ecorce: 290, cernes: 4, bandes: true,
+  });
+  const boite = document.getElementById("coupe");
+  const items = [...document.querySelectorAll("#liste-couches li")];
+  function activer(i) {
+    boite.classList.toggle("focus", i !== null);
+    for (const x of [...traits, ...zones, ...items]) x.classList.toggle("active", x.dataset.i === String(i));
+  }
+  for (const x of [...zones, ...items]) {
+    x.addEventListener("mouseenter", () => activer(x.dataset.i));
+    x.addEventListener("click", () => activer(x.dataset.i));
+  }
+  activer(1);
+
+  // Forfaits : de petites souches. Les anneaux absents ne laissent pas de trou :
+  // les couches présentes se suivent.
+  for (const svg of document.querySelectorAll("svg.mini")) {
+    const anneaux = svg.dataset.anneaux.split(",").map(Number);
+    const pas = 18;
+    const rayons = anneaux.map((_, j) => 26 + pas * (j + 1));
+    const ecorce = rayons[rayons.length - 1] + 10;
+    coupe(svg, { graine: Number(svg.dataset.seed), anneaux, rayons, cx: 150, cy: 150, ecorce, cernes: 3 });
+  }
+
+  // Forêt : des clients sur un réseau commun
+  const foret = document.getElementById("svg-foret");
+  const sol = 300;
+  el("rect", { x: 0, y: sol, width: 1100, height: 80, fill: "#141a15" }, foret);
+  el("line", { x1: 0, y1: sol, x2: 1100, y2: sol, stroke: "#2a352b" }, foret);
+  const lbl = el("text", { x: 24, y: sol + 46, fill: "#8c937f", "font-family": "IBM Plex Mono, monospace", "font-size": 13, "letter-spacing": "1.5" }, foret);
+  lbl.textContent = "PLAN OPÉRATEUR  ·  routage  ·  certificats  ·  sauvegardes chiffrées";
+  const clients = [
+    { x: 130, r: 58, a: [0, 1, 5], nom: "atelier" },
+    { x: 330, r: 44, a: [0, 1], nom: "clinique" },
+    { x: 540, r: 74, a: [0, 1, 2, 3, 4, 5], nom: "transport" },
+    { x: 760, r: 50, a: [0, 1, 5], nom: "boutique" },
+    { x: 950, r: 38, a: [0, 1], nom: "cabinet" },
+  ];
+  const ra = alea(91);
+  clients.forEach((c, i) => {
+    const cy = 150;
+    // mycélium : quelques filaments ramifiés vers le sol commun
+    for (let k = 0; k < 4; k++) {
+      const x0 = c.x + (ra() - 0.5) * c.r * 0.9, x1 = c.x + (ra() - 0.5) * 160;
+      const d = `M${x0} ${cy + c.r * 0.8} C ${x0 + (ra() - 0.5) * 60} ${cy + c.r + 50}, ${x1 + (ra() - 0.5) * 60} ${sol - 40}, ${x1} ${sol}`;
+      el("path", { d, fill: "none", stroke: "#8fa77d", "stroke-opacity": 0.22 + ra() * 0.2, "stroke-width": 1 }, foret);
+    }
+    const pas = (c.r - 10) / c.a.length;
+    coupe(foret, { graine: 100 + i, anneaux: c.a, rayons: c.a.map((_, j) => 8 + pas * (j + 1)), cx: c.x, cy, ecorce: c.r + 6, cernes: 2 });
+    const t = el("text", { x: c.x, y: cy - c.r - 18, "text-anchor": "middle", fill: "#8c937f", "font-family": "IBM Plex Mono, monospace", "font-size": 12 }, foret);
+    t.textContent = c.nom;
+  });
+})();
+</script>
+</body>
+</html>
